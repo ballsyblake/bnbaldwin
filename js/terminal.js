@@ -17,8 +17,8 @@
 
   function listItems(sel) {
     return Array.prototype.map.call(document.querySelectorAll(sel + ' li'), function (li) {
-      var s = li.querySelector('strong'), e = li.querySelector('em');
-      return (s ? s.textContent : '') + (e ? '  (' + e.textContent + ')' : '');
+      var s = li.querySelector('strong'), o = li.querySelector('.org'), e = li.querySelector('em');
+      return (s ? s.textContent : '') + (o ? ', ' + o.textContent : '') + (e ? '  (' + e.textContent + ')' : '');
     });
   }
 
