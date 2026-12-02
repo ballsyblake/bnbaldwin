@@ -16,118 +16,38 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #f6f5f2;
-      --surface: #ffffff;
-      --ink: #1b1d22;
-      --muted: #5d6270;
-      --line: #e2e0da;
-      --accent: #2f6fe4;
-      --accent-ink: #ffffff;
-      --tag: #eef2fb;
-      color-scheme: light;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #121418;
-        --surface: #1b1e24;
-        --ink: #eceef2;
-        --muted: #a0a6b3;
-        --line: #2c3039;
-        --accent: #6a9cff;
-        --accent-ink: #0d1016;
-        --tag: #232a38;
-        color-scheme: dark;
-      }
-    }
-    :root[data-theme="dark"] {
-      --bg: #121418;
-      --surface: #1b1e24;
-      --ink: #eceef2;
-      --muted: #a0a6b3;
-      --line: #2c3039;
-      --accent: #6a9cff;
-      --accent-ink: #0d1016;
-      --tag: #232a38;
-      color-scheme: dark;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--ink);
-      font: 16px/1.6 "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    a { color: var(--accent); }
-    .wrap { max-width: 880px; margin: 0 auto; padding: 0 16px; }
-
-    header { padding: 56px 0 40px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
-    header img { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 3px solid var(--line); }
-    header h1 { font-size: clamp(2rem, 6vw, 2.75rem); font-weight: 800; line-height: 1.1; }
-    header p { color: var(--muted); margin-top: 6px; }
-    .links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-    .links a {
-      text-decoration: none; font-weight: 600; font-size: 0.9rem;
-      padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink);
-    }
-    .links a:hover { border-color: var(--accent); color: var(--accent); }
-
-    section { padding: 32px 0; border-top: 1px solid var(--line); }
-    h2 { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 20px; }
-
-    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-    .card {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-      padding: 20px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .card h3 { font-size: 1.1rem; }
-    .card p { color: var(--muted); font-size: 0.95rem; flex: 1; }
-    .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
-    .card img.pixel { image-rendering: pixelated; }
-    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-    .tags span { font-size: 0.75rem; background: var(--tag); padding: 2px 8px; border-radius: 6px; }
-    .actions { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; font-weight: 600; }
-    .play {
-      background: var(--accent); color: var(--accent-ink); text-decoration: none;
-      padding: 6px 14px; border-radius: 8px;
-    }
-    .note { font-size: 0.85rem; color: var(--muted); }
-
-    .list { list-style: none; display: grid; gap: 14px; }
-    .list li { display: grid; grid-template-columns: 1fr; gap: 2px; }
-    .list em { font-style: normal; color: var(--muted); font-size: 0.85rem; }
-    .list strong { font-weight: 600; }
-    .list span { color: var(--muted); font-size: 0.95rem; }
-
-    footer { padding: 32px 0 48px; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); }
-  
-    .back { display: inline-block; margin: 32px 0 0; font-weight: 600; text-decoration: none; }
-    .lead { color: var(--muted); font-size: 1.05rem; margin-top: 8px; }
-    main h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); font-weight: 800; line-height: 1.15; margin-top: 16px; }
-    main p, main li { max-width: 68ch; }
-    main ul { padding-left: 20px; display: grid; gap: 6px; }
-    main h3 { font-size: 1.05rem; margin: 18px 0 6px; }
-    figure { margin: 18px 0; }
-    figure img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); display: block; }
-    figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
-    .shots { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
-    .phone img { max-width: 260px; }
-    table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; }
-    .tablewrap { overflow-x: auto; }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/site.css">
 </head>
 <body>
-  <div class="wrap">
-    <a class="back" href="../">&larr; Blake Baldwin</a>
-    <main>
+  <a class="skip" href="#main">Skip to content</a>
+  <canvas class="sky" id="sky" aria-hidden="true"></canvas>
+  <nav class="topbar" aria-label="Site">
+    <div class="wrap">
+      <a class="brand" href="../">Blake Baldwin</a>
+      <ul class="nav">
+        <li><a href="../#featured">Work</a></li>
+        <li><a href="../#experience">Experience</a></li>
+        <li><a href="../#projects">Games</a></li>
+        <li><a href="../#skills">Skills</a></li>
+        <li><a href="../#education">Education</a></li>
+      </ul>
+      <div class="tools">
+        <button type="button" class="tool" id="theme-toggle" hidden aria-pressed="false" aria-label="Switch to dark mode">&#9790;</button>
+      </div>
+    </div>
+  </nav>
+  <header class="page-head">
+    <div class="wrap">
+      <a class="back" href="../">&larr; Back to bnbaldwin.com</a>
       <h1>Gunther</h1>
       <p class="lead">A medieval warband sandbox that runs in any browser, phone included. Raise an army, trade between towns, and fight real-time battles and sieges while five rival realms go to war, make alliances and betray each other.</p>
-      <div class="tags" style="margin-top:14px"><span>JavaScript (ES modules)</span><span>Canvas 2D</span><span>JSON data</span><span>GitHub Pages</span><span>Playwright</span></div>
-      <div class="actions" style="margin-top:18px"><a class="play" href="../gunther/">Play Gunther</a><a href="https://github.com/ballsyblake/bnbaldwin/tree/master/gunther">Code on GitHub</a></div>
-
+      <div class="tags"><span>JavaScript (ES modules)</span><span>Canvas 2D</span><span>JSON data</span><span>GitHub Pages</span><span>Playwright</span></div>
+      <div class="actions"><a class="play" href="../gunther/">Play Gunther</a><a href="https://github.com/ballsyblake/bnbaldwin/tree/master/gunther">Code on GitHub</a></div>
+    </div>
+  </header>
+  <main id="main" class="article">
+    <div class="wrap">
       <figure>
         <img src="map.jpg" alt="The island map in spring: a walled town with a market, roads and forest, and a minimap of the whole island" width="1200" height="692">
         <figcaption>The overworld. Towns, villages and lords' armies all move on their own schedule; the player is one party among many.</figcaption>
@@ -187,8 +107,35 @@
           <figcaption>The realms panel: who is at war with whom, and what each lord thinks of you.</figcaption>
         </figure>
       </section>
-    </main>
-    <footer>Blake Baldwin</footer>
-  </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="cols">
+        <div>
+          <p class="name">Blake Baldwin</p>
+          <p style="margin-top:8px;max-width:30em">Cyber security student, football administrator and weekend game maker, based in Australia.</p>
+        </div>
+        <div>
+          <h3>Site</h3>
+          <ul>
+            <li><a href="../">Home</a></li>
+            <li><a href="../referee-app/">Referee app case study</a></li>
+            <li><a href="../gunther-case-study/">Gunther case study</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Contact</h3>
+          <ul>
+            <li><a href="https://github.com/ballsyblake">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/blake-baldwin-22b68ba9/">LinkedIn</a></li>
+            <li><a href="mailto:bnbaldwin1@gmail.com">Email</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="legal"><span>&copy; 2026 Blake Baldwin</span><span>Hand-written HTML, CSS and JavaScript.</span></div>
+    </div>
+  </footer>
+  <script src="../js/site.js" defer></script>
 </body>
 </html>

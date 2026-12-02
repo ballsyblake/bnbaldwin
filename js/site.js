@@ -40,7 +40,7 @@
 
   // ---- Fade sections in as they scroll into view (skipped for reduced motion).
   if (!reduceMotion && 'IntersectionObserver' in window) {
-    var items = document.querySelectorAll('main section, main .card');
+    var items = document.querySelectorAll('main .panel .wrap > :not(.grid):not(.timeline):not(.skills), main .card, main .tl-item, main .skills > div, .article section, .article figure');
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
@@ -186,10 +186,112 @@
   if (termBtn) {
     termBtn.hidden = false;
     termBtn.addEventListener('click', openTerminal);
+    document.addEventListener('keydown', onKey);
   }
-  document.addEventListener('keydown', function (e) {
+  function onKey(e) {
     var t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (e.key === '`' || e.key === '~') { e.preventDefault(); openTerminal(); }
-  });
+  }
+
+  // ---- Top bar: turns solid once you scroll past the top, and underlines
+  // the section you are reading.
+  var bar = document.querySelector('.topbar');
+  if (bar) {
+    var onScroll = function () { bar.classList.toggle('solid', window.scrollY > 40); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    var navLinks = document.querySelectorAll('.nav a[href^="#"]');
+    if (navLinks.length && 'IntersectionObserver' in window) {
+      var byId = {};
+      navLinks.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
+      var spy = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          navLinks.forEach(function (a) { a.removeAttribute('aria-current'); });
+          var a = byId[e.target.id];
+          if (a) a.setAttribute('aria-current', 'true');
+        });
+      }, { rootMargin: '-45% 0px -50% 0px' });
+      Object.keys(byId).concat(['top', 'about']).forEach(function (id) { var s = document.getElementById(id); if (s) spy.observe(s); });
+    }
+  }
+
+  // ---- The sky: a slow constellation of drifting points joined by faint
+  // lines, drawn on a fixed canvas behind the page. It only shows through
+  // the hero, the section banners and the footer. Reduced-motion visitors
+  // get one still frame; the loop stops while the tab is hidden.
+  var sky = document.getElementById('sky');
+  if (sky && sky.getContext) startSky(sky);
+
+  function startSky(canvas) {
+    var ctx = canvas.getContext('2d');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = 0, h = 0, pts = [], link = 140, mouse = null, raf = 0;
+    function resize() {
+      w = canvas.clientWidth; h = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      link = w < 600 ? 110 : 140;
+      var want = Math.max(28, Math.min(90, Math.round(w * h / 15000)));
+      while (pts.length < want) pts.push(spawn());
+      pts.length = want;
+      if (reduceMotion) draw();
+    }
+    function spawn() {
+      var a = Math.random() * Math.PI * 2, v = 0.08 + Math.random() * 0.22;
+      return { x: Math.random() * w, y: Math.random() * h, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1 + Math.random() * 1.4 };
+    }
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      var i, j, p, q, dx, dy, d;
+      ctx.lineWidth = 1;
+      for (i = 0; i < pts.length; i++) {
+        p = pts[i];
+        for (j = i + 1; j < pts.length; j++) {
+          q = pts[j]; dx = p.x - q.x; dy = p.y - q.y;
+          if (dx > link || dx < -link || dy > link || dy < -link) continue;
+          d = Math.sqrt(dx * dx + dy * dy);
+          if (d < link) {
+            ctx.strokeStyle = 'rgba(190, 205, 230,' + (0.28 * (1 - d / link)).toFixed(3) + ')';
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          }
+        }
+        if (mouse) {
+          dx = p.x - mouse.x; dy = p.y - mouse.y; d = Math.sqrt(dx * dx + dy * dy);
+          if (d < link * 1.4) {
+            ctx.strokeStyle = 'rgba(160, 200, 255,' + (0.45 * (1 - d / (link * 1.4))).toFixed(3) + ')';
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+          }
+        }
+      }
+      ctx.fillStyle = 'rgba(225, 232, 245, 0.75)';
+      for (i = 0; i < pts.length; i++) {
+        p = pts[i];
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    function step() {
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < -20) p.x = w + 20; else if (p.x > w + 20) p.x = -20;
+        if (p.y < -20) p.y = h + 20; else if (p.y > h + 20) p.y = -20;
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    if (reduceMotion) return;
+    if (canHover) {
+      window.addEventListener('mousemove', function (e) { mouse = { x: e.clientX, y: e.clientY }; }, { passive: true });
+      document.addEventListener('mouseleave', function () { mouse = null; });
+    }
+    document.addEventListener('visibilitychange', function () {
+      cancelAnimationFrame(raf);
+      if (!document.hidden) raf = requestAnimationFrame(step);
+    });
+    raf = requestAnimationFrame(step);
+  }
 })();
