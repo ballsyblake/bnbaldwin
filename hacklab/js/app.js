@@ -195,7 +195,9 @@
 
   document.addEventListener('click', function (e) {
     var a = e.target.closest('[data-act="reset"]');
-    if (a && confirm('Reset all Hacklab progress on this device?')) { state = { solved: {}, hints: {}, read: {} }; save(); route(); }
+    if (!a) return;
+    if (!a.dataset.armed) { a.dataset.armed = '1'; a.textContent = 'Tap again to wipe all progress'; return; }
+    state = { solved: {}, hints: {}, read: {} }; save(); route();
   });
 
   H.esc = esc;
