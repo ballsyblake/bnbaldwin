@@ -4,7 +4,7 @@
 
 import { showPanel, hidePanel, panelOpen, onKeyPress, overlay, setScene, rand, randInt, pick, dist, esc, clamp } from './core.js';
 import { portrait } from './sprites.js';
-import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, ORC_CHIEFS, SKILLS, RACES, MODS, deviceMods, saveDeviceMods, RULES } from './data.js';
+import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, ORC_CHIEFS, SKILLS, RACES, MODS, deviceMods, saveDeviceMods, RULES, MAP_K } from './data.js';
 import {
   game, save, newGame, hasSave, loadSave, note, site, troopCount, partyLimit, addTroops, removeTroops, strength,
   playerStrength, playerFit, guntherPower, wages, foodStock, foodPerDay, cargo, cargoLimit, hostile, changeRelation, relationWord,
@@ -381,7 +381,7 @@ function offerQuest(s) {
   } else if (kind === 'bounty') {
     days = 12;
     q = { kind, giver: s.id, near: v.id, reward: 120 + d * 7 };
-    const spot = nearestLandSafe(v.x + rand(-220, 220), v.y + rand(-220, 220));
+    const spot = nearestLandSafe(v.x + rand(-220, 220) * MAP_K, v.y + rand(-220, 220) * MAP_K);
     const pre = { boss: outlawName() };
     q.title = 'Bring in ' + pre.boss;
     offer = pick([
@@ -651,7 +651,7 @@ function afterBattle(foe, res) {
   // Lords nearby who were fighting the same enemy remember that you stood with them.
   if (foe.party) {
     for (const p of game.parties) {
-      if (!p.lord || p === foe.party || dist(p.x, p.y, mapScene.pos.x, mapScene.pos.y) > 500) continue;
+      if (!p.lord || p === foe.party || dist(p.x, p.y, mapScene.pos.x, mapScene.pos.y) > 500 * MAP_K) continue;
       if (hostile(p.faction, foe.party.faction)) { remember(p.lord, 'Gunther fought ' + foe.party.name + ' near ' + nearestPlace(p.x, p.y), 8); lines.push(lord(p.lord).name + ' saw you fight.'); }
     }
   }

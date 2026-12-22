@@ -3,9 +3,9 @@
 // is a quick lookup instead of maths every frame.
 
 import { noise, seeded, dist } from './core.js';
-import { WORLD_W, WORLD_H, WORLD_SCALE as K, SETTLEMENTS, ROADS, FACTIONS } from './data.js';
+import { WORLD_W, WORLD_H, WORLD_SCALE as K, MAP_K, SETTLEMENTS, ROADS, FACTIONS } from './data.js';
 
-export const PX = 3;                       // one terrain pixel = 3 world pixels, same chunkiness as the sprites
+export const PX = 3 * MAP_K;               // one terrain pixel = 6 world pixels = 3 screen pixels at the map's zoom
 const GW = WORLD_W / PX, GH = WORLD_H / PX;
 export const ISLAND = { x: 1800 * K, y: 1250 * K, rx: 1660 * K, ry: 1060 * K };
 
@@ -81,8 +81,9 @@ export function buildTerrain() {
   for (const line of roadLines) {
     for (const p of line) {
       const cx = Math.floor(p.x / PX), cy = Math.floor(p.y / PX);
-      for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
-        if (i * i + j * j > 26) continue;
+      // Narrow next to the figures: a track, not a highway.
+      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+        if (i * i + j * j > 5) continue;
         const k = (cy + j) * GW + (cx + i);
         if (grid[k] >= T.BEACH) grid[k] = T.ROAD;
       }
@@ -126,7 +127,7 @@ export function buildTerrain() {
 
   // 4. Wave glints in the shallows.
   const wr = seeded(5);
-  for (let k = 0; k < 9000 && waves.length < 900; k++) {
+  for (let k = 0; k < 9000 * MAP_K * MAP_K && waves.length < 900 * MAP_K * MAP_K; k++) {
     const x = wr() * WORLD_W, y = wr() * WORLD_H, v = shoreValue(x, y);
     if (v > 1.05 && v < 1.5) waves.push({ x, y, phase: wr() * Math.PI * 2 });
   }
@@ -189,7 +190,7 @@ export function terrainLook(season) {
 // Finds the nearest land spot to (x, y), searching outwards. Used to keep parties on the island.
 export function nearestLand(x, y) {
   if (isLand(x, y)) return { x, y };
-  for (let r = 20; r < 1200; r += 20) {
+  for (let r = 20; r < 1200 * MAP_K; r += 20) {
     for (let a = 0; a < Math.PI * 2; a += 0.3) {
       const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
       if (isLand(nx, ny) && terrainAt(nx, ny) !== T.BEACH) return { x: nx, y: ny };

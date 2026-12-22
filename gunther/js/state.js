@@ -3,7 +3,7 @@
 // party size, food, wages, prices, relations between realms and the daily tick.
 
 import { clamp, randInt, rand, pick } from './core.js';
-import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, LORDS, SKILLS, RACES, YEAR_DAYS, RULES, WORLD_SCALE } from './data.js';
+import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, LORDS, SKILLS, RACES, YEAR_DAYS, RULES, WORLD_SCALE, MAP_K } from './data.js';
 import { applyLords, newLordState, newHero, dynastyTick } from './dynasty.js';
 import { newStory } from './story.js';
 import { ensureDiplomacy, diplomacyTick, atWar } from './diplomacy.js';
@@ -226,7 +226,7 @@ export function foodPerDay() { return Math.ceil((troopCount() + 1 + prisonerCoun
 export function cargo() { let n = 0; for (const g in game.goods) n += game.goods[g]; return n; }
 export function cargoLimit() { return 30 + troopCount() * 3; }
 // Bigger parties are slower, like a real army on the march.
-export function partySpeed() { return 170 * (1 - Math.min(0.42, troopCount() * 0.006 + prisonerCount() * 0.004)) * (game.morale < 30 ? 0.85 : 1); }
+export function partySpeed() { return 170 * MAP_K * (1 - Math.min(0.42, troopCount() * 0.006 + prisonerCount() * 0.004)) * (game.morale < 30 ? 0.85 : 1); }
 
 // "3 Spearmen", "1 Bowman", "2 Orc grunts".
 export function troopName(type, n) {
