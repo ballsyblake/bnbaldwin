@@ -34,24 +34,62 @@ export function outlawName() {
   const race = RACES[pick(Object.keys(RACES))], sex = Math.random() < 0.7 ? 'm' : 'f';
   return pick(race.names[sex]) + ' ' + pick(OUTLAW_TAGS);
 }
-export function spawnOutlaws(x, y, extra) {
+// Bands differ by where they hide and who rides with them, so the wilds aren't one kind of foe.
+// size scales the usual numbers; ground is the terrain they make camp on.
+const BANDS = {
+  outlaws:   { word: 'outlaws',   ground: [T.GRASS, T.FOREST, T.HILLS], size: 1,   raw: ['recruit', 'grunt', 'elfscout', 'dwarfminer'], bows: 'bowman', heavy: ['spearman', 'brute', 'dwarfaxe'],
+               desc: 'Deserters and cutthroats of every people, with a price on their heads.' },
+  brigands:  { word: 'brigands',  ground: [T.FOREST], size: 1,   raw: ['recruit', 'elfscout'], bows: 'bowman', heavy: ['spearman'],
+               desc: 'Forest brigands who shoot from the trees and rob the roads.' },
+  hillmen:   { word: 'hill bandits', ground: [T.HILLS], size: 1.2, raw: ['grunt', 'dwarfminer'], bows: 'bowman', heavy: ['brute', 'dwarfaxe'],
+               desc: 'Hard men and women from the high crags. Few bows, heavy axes.' },
+  wreckers:  { word: 'wreckers',  ground: [T.BEACH], size: 0.9, raw: ['recruit', 'grunt'], bows: 'bowman', heavy: ['spearman'],
+               desc: 'Coast scum who lure ships onto the rocks and strip the drowned.' },
+  poachers:  { word: 'poachers',  ground: [T.FOREST, T.GRASS], size: 0.5, raw: ['elfscout', 'recruit'], bows: 'bowman', heavy: [],
+               desc: 'A handful of hungry poachers. Easy prey, quick on their feet.' },
+  deserters: { word: 'deserters', ground: [T.GRASS, T.HILLS], size: 1.1, deserter: true,
+               desc: 'Soldiers who threw down a realm\'s colours and kept its spears.' },
+};
+const BAND_ODDS = [['outlaws', 3], ['brigands', 3], ['hillmen', 2], ['wreckers', 2], ['poachers', 2], ['deserters', 2]];
+function pickBand() {
+  let r = Math.random() * BAND_ODDS.reduce((a, b) => a + b[1], 0);
+  for (const [k, w] of BAND_ODDS) if ((r -= w) < 0) return k;
+  return 'outlaws';
+}
+// How many bands roam the wilds at once. The island is big, and lords need something to hunt
+// besides each other, so there are always plenty.
+export function bandCap() { return Math.min(7 + Math.floor(game.day / 6), 14); }
+
+export function spawnOutlaws(x, y, extra, type) {
   const d = game.day;
-  // A bit of everyone: human deserters, elf and dwarf exiles, orcs cast out of their clans.
-  const raw = ['recruit', 'grunt', 'elfscout', 'dwarfminer'].filter(t => TROOPS[t]);
+  const kind = type || (x === undefined ? pickBand() : 'outlaws');
+  const band = BANDS[kind];
+  let raw = band.raw, bows = band.bows, heavy = band.heavy;
+  // Deserters carry the kit of the realm they ran from.
+  if (band.deserter) {
+    const [t0, t1, t2] = RACES[raceOf(pick(KINGDOMS))].army;
+    raw = [t0[0], t1[0]]; bows = t1[1]; heavy = [t2[0]];
+  }
+  raw = raw.filter(t => TROOPS[t]);
   const troops = {};
-  const add = (t, n) => { if (n > 0 && TROOPS[t]) troops[t] = (troops[t] || 0) + n; };
+  const add = (t, n) => { n = Math.round(n * band.size); if (n > 0 && TROOPS[t]) troops[t] = (troops[t] || 0) + n; };
   add(pick(raw), randInt(3, 5) + Math.floor(d / 5)); add(pick(raw), randInt(1, 3));
-  add('bowman', randInt(1, 2) + Math.floor(d / 10)); add(pick(['spearman', 'brute', 'dwarfaxe']), Math.floor(d / 8));
-  for (const t in troops) troops[t] = Math.min(troops[t], 18);
+  add(bows, (randInt(1, 2) + Math.floor(d / 10)) * (kind === 'poachers' || kind === 'brigands' ? 2 : kind === 'hillmen' ? 0.5 : 1));
+  if (heavy.length) add(pick(heavy), Math.floor(d / 8) + (kind === 'hillmen' || kind === 'deserters' ? 1 : 0));
+  for (const t in troops) troops[t] = Math.min(troops[t], kind === 'poachers' ? 6 : 18);
+  if (!Object.keys(troops).length) troops.recruit = 3;
   const boss = outlawName();
   if (x === undefined) {
+    // Make camp on their kind of ground, away from towns, other bands and Gunther.
     const towns = SETTLEMENTS.filter(s => s.kind === 'town');
-    for (let k = 0; k < 30; k++) {
+    const others = game.parties.filter(p => p.kind === 'outlaws');
+    for (let k = 0; k < 60; k++) {
       x = rand(200, WORLD_W - 200); y = rand(200, WORLD_H - 200);
-      if (isLand(x, y) && towns.every(t => dist(t.x, t.y, x, y) > 420) && dist(x, y, mapScene.pos.x, mapScene.pos.y) > 500) break;
+      const ground = k < 40 ? band.ground.includes(terrainAt(x, y)) : isLand(x, y);
+      if (ground && towns.every(t => dist(t.x, t.y, x, y) > 420) && others.every(o => dist(o.x, o.y, x, y) > 350) && dist(x, y, mapScene.pos.x, mapScene.pos.y) > 500) break;
     }
   }
-  return makeParty('outlaws', 'outlaws', boss + "'s outlaws", troops, x, y, Object.assign({ anchor: { x, y }, gold: randInt(40, 120), desc: 'Deserters and cutthroats of every people, with a price on their heads.' }, extra || {}));
+  return makeParty('outlaws', 'outlaws', boss + "'s " + band.word, troops, x, y, Object.assign({ band: kind, anchor: { x, y }, gold: randInt(40, 120), desc: band.desc }, extra || {}));
 }
 
 export function spawnWarband(home, bonus, extra) {
@@ -110,7 +148,7 @@ export function populate() {
   // The old orc raiders are gone: the clans field lords like everyone else.
   game.parties = game.parties.filter(p => p.kind !== 'warband' || p.story);
   const bands = game.parties.filter(p => p.kind === 'outlaws' && !p.quest).length;
-  for (let i = bands; i < Math.min(3 + Math.floor(game.day / 10), 7); i++) spawnOutlaws();
+  for (let i = bands; i < bandCap(); i++) spawnOutlaws();
   // Old saves had faceless patrols; lords lead the armies now.
   game.parties = game.parties.filter(p => p.kind !== 'patrol');
   for (const l of LORDS) {
@@ -143,7 +181,11 @@ export function enemies(p, o) {
 }
 export function grudge(lordId) { return lordState(lordId).opinion <= -40; }
 
+// Is another party already chasing (or riding out after) o?
+function claimed(o, p) { return game.parties.some(q => q !== p && !q.gone && (q.chase === o.id || q.ride === o.id)); }
+
 function think(p) {
+  p.ride = p.mode === 'wander' && p.ride && partyById(p.ride) ? p.ride : null;
   const me = strength(p.troops);
   const player = { id: 'player', faction: 'player', x: mapScene.pos.x, y: mapScene.pos.y };
   // Traits change how brave a lord is.
@@ -161,6 +203,9 @@ function think(p) {
     const them = partyStrength(o);
     // Greedy lords go out of their way for caravans; honourable ones for orcs.
     const want = p.lord && ((hasTrait(p.lord, 'greedy') && o.kind === 'caravan') || (hasTrait(p.lord, 'honourable') && o.faction === 'outlaws')) ? 0.6 : 1;
+    // One hunter per quarry: if someone else is already after it, leave it to them unless it is
+    // right on top of us. Stops every lord on the map piling onto the one band in sight.
+    if (o.id !== 'player' && d > 150 && claimed(o, p)) continue;
     if (them > me * fleeOdds && d < threatD) { threat = o; threatD = d; }
     else if (me > them * attackOdds && p.kind !== 'caravan' && d * want < preyD) { prey = o; preyD = d * want; }
   }
@@ -225,15 +270,15 @@ function think(p) {
     }
     // An honourable lord rides out after outlaws, wherever they are.
     if (hasTrait(p.lord, 'honourable') && Math.random() < 0.5) {
-      const orcs = game.parties.filter(o => o.faction === 'outlaws' && dist(o.x, o.y, p.x, p.y) < 1300);
-      if (orcs.length) { const o = pick(orcs); const spot = landNear(o.x, o.y, 40); p.tx = spot.x; p.ty = spot.y; p.mode = 'wander'; return; }
+      const orcs = game.parties.filter(o => o.faction === 'outlaws' && !o.quest && dist(o.x, o.y, p.x, p.y) < 1300 && !claimed(o, p));
+      if (orcs.length) { const o = pick(orcs); const spot = landNear(o.x, o.y, 40); p.tx = spot.x; p.ty = spot.y; p.mode = 'wander'; p.ride = o.id; return; }
     }
   }
   // A lord wanders their own lands; a kingdom that has lost them all hangs about its old seat.
   const own = p.lord ? SETTLEMENTS.filter(s => s.faction === p.faction) : [];
   const home = p.lord ? (own.length ? pick(own) : site(lord(p.lord).home)) : (p.anchor || site(p.home));
   const spot = landNear(home.x, home.y, p.kind === 'warband' || p.kind === 'outlaws' ? 520 : 420);
-  p.tx = spot.x; p.ty = spot.y; p.mode = 'wander';
+  p.tx = spot.x; p.ty = spot.y; p.mode = 'wander'; p.ride = null;
 }
 
 function moveParty(p, speed, dt) {
@@ -502,7 +547,7 @@ export const mapScene = {
         const prey = p.chase === 'player' ? this.pos : partyById(p.chase);
         if (prey) { p.tx = prey.x; p.ty = prey.y; }
       }
-      const base = p.kind === 'caravan' ? 105 : (p.kind === 'warband' || p.kind === 'outlaws' ? 150 : 140);
+      const base = p.kind === 'caravan' ? 105 : p.band === 'poachers' ? 170 : (p.kind === 'warband' || p.kind === 'outlaws' ? 150 : 140);
       moveParty(p, base * (1 - Math.min(0.35, partySize(p) * 0.008)), wdt);
     }
     // Meetings between parties.
