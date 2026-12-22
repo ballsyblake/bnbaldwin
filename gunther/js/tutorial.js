@@ -3,7 +3,7 @@
 // against shields, the sword, blocking, and giving orders. Enemies arrive one stage at a time,
 // and Gunther cannot die here.
 
-import { view, pointer, text } from './core.js';
+import { view, pointer, text, FONT } from './core.js';
 import { game } from './state.js';
 
 const touch = () => pointer.touch;
@@ -113,7 +113,7 @@ export function tutorialDraw(B, ctx) {
   const msg = tutorialText(B);
   if (!msg) return;
   const W = view.W, maxW = Math.min(W - 40, 560), size = view.portrait ? 14 : 13;
-  ctx.font = '600 ' + size + 'px Inter, sans-serif';
+  ctx.font = '600 ' + size + 'px ' + FONT;
   const words = msg.split(' '), lines = [];
   let cur = '';
   for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW - 32) { lines.push(cur); cur = w; } else cur = t; }

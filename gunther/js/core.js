@@ -12,7 +12,7 @@ export const ui = document.getElementById('ui');
 const stage = document.getElementById('stage');
 
 // Logical size of the play area. Wide on desktop and sideways phones, tall on upright phones.
-export const view = { W: 960, H: 540, portrait: false };
+export const view = { W: 960, H: 540, k: 1, portrait: false };
 const resizeListeners = [];
 export function onResize(fn) { resizeListeners.push(fn); }
 
@@ -20,8 +20,16 @@ export function resize() {
   view.portrait = window.innerHeight > window.innerWidth * 1.15;
   view.W = view.portrait ? 540 : 960;
   view.H = view.portrait ? 900 : 540;
-  if (canvas.width !== view.W || canvas.height !== view.H) { canvas.width = view.W; canvas.height = view.H; }
   stage.classList.toggle('portrait', view.portrait);
+  // Draw at screen resolution so canvas text is as sharp as the HTML text around it. Game code
+  // still works in view.W x view.H units; beginFrame() scales them up by a whole number, so pixel
+  // art stays blocky and even.
+  const r = canvas.getBoundingClientRect();
+  const want = (r.width || view.W) * (window.devicePixelRatio || 1) / view.W;
+  view.k = Math.max(1, Math.min(3, Math.ceil(want - 0.05)));
+  if (canvas.width !== view.W * view.k || canvas.height !== view.H * view.k) { canvas.width = view.W * view.k; canvas.height = view.H * view.k; }
+  // Shrinking a bigger canvas to fit needs smoothing; stretching a smaller one stays pixelated.
+  canvas.style.imageRendering = canvas.width >= want * view.W ? 'auto' : '';
   pointer.down = false;
   resizeListeners.forEach(fn => fn());
 }
@@ -102,6 +110,9 @@ export function noise(x, y) {
 }
 
 // ---------------------------------------------------------------- drawing helpers
+// Called before each frame is drawn: resets the canvas scale (see resize()).
+export function beginFrame() { ctx.setTransform(view.k, 0, 0, view.k, 0, 0); ctx.imageSmoothingEnabled = false; }
+
 // Draws one frame from a sprite sheet, centred on x, y.
 export function drawFrame(image, fw, fh, col, row, x, y, scale, flip) {
   ctx.save();
@@ -121,7 +132,7 @@ export const FONT = 'Inter, system-ui, sans-serif';
 export function text(str, x, y, size, colour, align) {
   ctx.font = '600 ' + size + 'px ' + FONT;
   ctx.textAlign = align || 'left';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = 'rgba(0,0,0,0.75)';
   ctx.strokeText(str, x, y);
