@@ -111,12 +111,30 @@ export function noise(x, y) {
 
 // ---------------------------------------------------------------- drawing helpers
 // Called before each frame is drawn: resets the canvas scale (see resize()).
-export function beginFrame() { ctx.setTransform(view.k, 0, 0, view.k, 0, 0); ctx.imageSmoothingEnabled = false; }
+export function beginFrame() { ctx.setTransform(view.k, 0, 0, view.k, 0, 0); ctx.imageSmoothingEnabled = false; dev = view.k; }
+
+// The map and the battlefield are seen from further up than the menus: ZOOM world pixels fit in one
+// screen pixel's half, so figures are small against the land, the way a Mount and Blade camera
+// looks down on Calradia. worldView() turns world drawing on, screenView() turns it off again.
+// Text drawn while zoomed keeps its screen size (see text()), so names stay readable.
+export const ZOOM = 0.5;
+let dev = 1;                                   // device pixels per drawing unit right now
+export function worldView(z, camX = 0, camY = 0) {
+  const k = view.k * z;
+  ctx.setTransform(k, 0, 0, k, -Math.round(camX * k), -Math.round(camY * k));
+  dev = k;
+}
+export function screenView() { beginFrame(); }
+// Draws something fixed to the screen (weather, say) in the middle of world drawing.
+export function inScreen(fn) { const d = dev; ctx.save(); beginFrame(); fn(); ctx.restore(); dev = d; }
+// Rounds a world position to the nearest whole device pixel, so sprites never land between pixels
+// and shimmer as they move.
+export function snap(v) { return Math.round(v * dev) / dev; }
 
 // Draws one frame from a sprite sheet, centred on x, y.
 export function drawFrame(image, fw, fh, col, row, x, y, scale, flip) {
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
+  ctx.translate(snap(x), snap(y));
   if (flip) ctx.scale(-1, 1);
   ctx.drawImage(image, col * fw, row * fh, fw, fh, -fw * scale / 2, -fh * scale / 2, fw * scale, fh * scale);
   ctx.restore();
@@ -130,9 +148,10 @@ export function shadow(x, y, r, colour) {
 
 export const FONT = 'Inter, system-ui, sans-serif';
 export function text(str, x, y, size, colour, align) {
-  ctx.font = '600 ' + size + 'px ' + FONT;
+  const u = view.k / dev;                       // text is sized in screen pixels, even on the zoomed map
+  ctx.font = '600 ' + size * u + 'px ' + FONT;
   ctx.textAlign = align || 'left';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3 * u;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = 'rgba(0,0,0,0.75)';
   ctx.strokeText(str, x, y);
