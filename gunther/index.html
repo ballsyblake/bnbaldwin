@@ -10,13 +10,12 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     /* Style tokens from the UI style guide. Every colour in the interface comes from this list. */
     :root {
       --panel: #1d1a16; --tile: #2a241d; --tile-sel: #3a3127; --bevel: #4a3f31; --outline: #0d0b09;
       --text: #f4ead2; --muted: #c9bb9c; --gold: #f2c14e; --good: #3ddc84; --blue: #3b7dd8; --danger: #e0533d;
-      --pixel: "Pixelify Sans", "Inter", system-ui, sans-serif;
       --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,10 +32,10 @@
 
     /* ---- shared building blocks: panel, tile, button, bar ---- */
     .box { background: var(--panel); border: calc(var(--u) * 3) solid var(--outline); box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--bevel); }
-    .px { font-family: var(--pixel); font-weight: 700; }
+    .px { font-weight: 700; }
     .lbl { font-size: var(--fs-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
-    /* Pixelify Sans draws 2 and 5 almost like 8 and S, so numbers use Inter. */
-    .num, .tile b, .btop b[data-k], .odds b, .rhead .chip b, .detail .sg b { font-family: var(--sans) !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+    /* One typeface (Inter) for the whole game; numbers line up in columns. */
+    .num, .tile b, .btop b[data-k], .odds b, .rhead .chip b, .detail .sg b { font-weight: 700; font-variant-numeric: tabular-nums; }
     .gold { color: var(--gold); } .goodc { color: var(--good); } .dangerc { color: var(--danger); } .bluec { color: #7fb0ff; } .mutedc { color: var(--muted); }
 
     /* ---- in-game HUD layer: sits over the canvas, lets clicks through except on its boxes ---- */
@@ -51,7 +50,7 @@
     #ui { position: absolute; inset: 0; pointer-events: none; font-size: var(--fs-body); }
     #ui .box, #ui button { pointer-events: auto; }
     #overlay.show ~ #ui { display: none; }
-    #ui button { font: 700 var(--fs-body) var(--pixel); color: var(--text); background: var(--tile); border: calc(var(--u) * 2) solid var(--outline); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+    #ui button { font: 700 var(--fs-body) var(--sans); color: var(--text); background: var(--tile); border: calc(var(--u) * 2) solid var(--outline); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
     #ui button small { font: 500 var(--fs-label) var(--sans); color: var(--muted); }
     #ui button:hover { background: var(--tile-sel); }
     #ui button.primary { background: var(--gold); color: var(--outline); }
@@ -82,7 +81,7 @@
     .place { width: calc(var(--u) * 180); padding: calc(var(--u) * 9) calc(var(--u) * 11); }
     .portrait .place { width: calc(var(--u) * 300); }
     .place .kind { font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; }
-    .place h3 { font: 700 var(--fs-title) var(--pixel); margin: calc(var(--u) * 2) 0 calc(var(--u) * 5); }
+    .place h3 { font: 700 var(--fs-title) var(--sans); margin: calc(var(--u) * 2) 0 calc(var(--u) * 5); }
     .place .row { display: flex; justify-content: space-between; color: var(--muted); }
     .place .row b { color: var(--text); font-weight: 600; }
     .place button { width: 100%; margin-top: calc(var(--u) * 7); min-height: calc(var(--u) * 24); }
@@ -115,7 +114,7 @@
     .orders div { display: flex; gap: calc(var(--u) * 4); }
     .orders button { width: calc(var(--u) * 66); height: calc(var(--u) * 34); }
     .portrait .btop { left: calc(var(--u) * 6); right: calc(var(--u) * 6); top: calc(var(--u) * 6); gap: calc(var(--u) * 8); padding: calc(var(--u) * 6) calc(var(--u) * 8); }
-    .portrait .btop .name { font-size: calc(var(--u) * 18); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(var(--u) * 150); display: inline-block; }
+    .portrait .btop .name { font-size: calc(var(--u) * 16); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(var(--u) * 120); display: inline-block; }
     .portrait .groups { left: calc(var(--u) * 6); right: calc(var(--u) * 6); bottom: calc(var(--u) * 82); }
     .portrait .groups button { flex: 1; width: auto; height: calc(var(--u) * 50); }
     .portrait .orders { left: calc(var(--u) * 6); right: calc(var(--u) * 6); bottom: calc(var(--u) * 6); }
@@ -169,15 +168,15 @@
     ::-webkit-scrollbar-corner { background: var(--panel); }
     .panel .xbar { position: sticky; top: 0; height: 0; display: flex; justify-content: flex-end; z-index: 3; }
     .panel button.x { width: 36px; min-height: 36px; height: 36px; margin: -4px -4px 0 0; padding: 0; justify-content: center; flex: none; }
-    .panel h1 { font: 700 clamp(2.2rem, 8vw, 4.2rem)/1 var(--pixel); color: var(--text); margin: 6px 0 10px; }
-    .panel h2 { font: 700 clamp(1.25rem, 4vw, 1.75rem)/1.2 var(--pixel); color: var(--gold); margin-bottom: 4px; }
-    .panel h3 { font: 700 1rem var(--pixel); color: var(--gold); margin-top: 12px; }
+    .panel h1 { font: 700 clamp(2.2rem, 8vw, 4.2rem)/1 var(--sans); color: var(--text); margin: 6px 0 10px; }
+    .panel h2 { font: 700 clamp(1.25rem, 4vw, 1.75rem)/1.2 var(--sans); color: var(--gold); margin-bottom: 4px; }
+    .panel h3 { font: 700 1rem var(--sans); color: var(--gold); margin-top: 12px; }
     .panel .eyebrow { font-size: 0.78rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
     .panel p { color: var(--muted); margin: 8px 0; font-size: clamp(0.8rem, 2.4vw, 0.98rem); }
     .panel .stats { color: var(--text); font-weight: 600; }
-    .panel button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 14px; font: 700 1rem var(--pixel); color: var(--text); background: var(--tile); border: 2px solid var(--outline); box-shadow: inset 0 0 0 1px var(--bevel); cursor: pointer; text-align: left; }
+    .panel button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 14px; font: 700 1rem var(--sans); color: var(--text); background: var(--tile); border: 2px solid var(--outline); box-shadow: inset 0 0 0 1px var(--bevel); cursor: pointer; text-align: left; }
     .panel button:hover:not(:disabled) { background: var(--tile-sel); }
-    .panel .filebtn { display: flex; align-items: center; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 14px; font: 700 1rem var(--pixel); color: var(--text); background: var(--tile); border: 2px dashed var(--bevel); cursor: pointer; box-sizing: border-box; }
+    .panel .filebtn { display: flex; align-items: center; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 14px; font: 700 1rem var(--sans); color: var(--text); background: var(--tile); border: 2px dashed var(--bevel); cursor: pointer; box-sizing: border-box; }
     .panel .filebtn:hover { background: var(--tile-sel); }
     .panel a { color: var(--gold); }
     .panel button.primary { background: var(--gold); color: var(--outline); box-shadow: none; }
@@ -211,21 +210,21 @@
     .rhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 4px; padding-right: 40px; }
     .rhead h2 { margin: 0; }
     .rhead .chip { background: var(--tile); padding: 3px 9px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-    .rhead .chip b { font: 700 0.95rem var(--pixel); letter-spacing: 0; text-transform: none; margin-left: 4px; }
+    .rhead .chip b { font: 700 0.95rem var(--sans); letter-spacing: 0; text-transform: none; margin-left: 4px; }
     .roster { display: grid; grid-template-columns: 1fr minmax(180px, 34%); gap: 10px; }
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; align-content: start; }
     .panel button.card { display: block; margin: 0; padding: 6px 8px 8px; min-height: 0; background: var(--tile); text-align: center; font-family: var(--sans); }
     .panel button.card.sel { border-color: var(--gold); background: var(--tile-sel); }
     .card .ch { display: flex; justify-content: space-between; font: 500 0.66rem var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
     .card img { display: block; width: 64px; height: 64px; margin: 2px auto; image-rendering: pixelated; }
-    .card .cn { font: 700 0.92rem var(--pixel); color: var(--text); }
+    .card .cn { font: 700 0.92rem var(--sans); color: var(--text); }
     .card .meter { margin-top: 6px; height: 5px; }
     .detail { background: var(--tile); padding: 10px 12px; }
     .detail .kind { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
     .detail h3 { font-size: 1.35rem; color: var(--text); margin: 2px 0 2px; }
     .detail .sg { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; margin: 8px 0; }
     .detail .sg div { background: var(--panel); padding: 4px 8px; display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); }
-    .detail .sg b { font: 700 0.9rem var(--pixel); color: var(--text); }
+    .detail .sg b { font: 700 0.9rem var(--sans); color: var(--text); }
     .detail p { font-size: 0.82rem; margin: 6px 0; }
     #overlay:has(.dlg) { align-items: flex-end; background: rgba(13, 11, 9, 0.38); }
     .panel.dlg { width: min(100%, 760px); margin-bottom: 2%; padding: 12px 16px; }

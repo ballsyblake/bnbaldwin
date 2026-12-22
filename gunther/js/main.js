@@ -1,7 +1,7 @@
 // Starts the game: builds the island, then runs the main loop.
 // The loop asks the current scene to update (move things) and draw, about 60 times a second.
 
-import { ctx, overlay, resize, setScene, getScene } from './core.js';
+import { beginFrame, overlay, resize, setScene, getScene } from './core.js';
 import { buildLife } from './ambient.js';
 import { buildTerrain } from './terrain.js';
 import { game, newGame, loadSave, save } from './state.js';
@@ -17,7 +17,7 @@ function frame(now) {
   // Keep the loop alive even if one frame hits a bug, so the game doesn't freeze.
   try {
     getScene().update(dt);
-    ctx.imageSmoothingEnabled = false;
+    beginFrame();
     getScene().draw();
   } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
