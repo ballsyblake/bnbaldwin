@@ -5,7 +5,11 @@
 
 // Places in the data files are written for a 3600 x 2400 island; the game stretches them by
 // WORLD_SCALE so there is more ground between everything.
-export const WORLD_SCALE = 1.5;
+// MAP_K is how much further every travel distance is than when the island was first stretched
+// (WORLD_SCALE 1.5): speeds, sight and search ranges are multiplied by it so a day's march still
+// covers the same share of the island. It went to 2 when the map camera was pulled back (ZOOM).
+export const WORLD_SCALE = 3;
+export const MAP_K = WORLD_SCALE / 1.5;
 export const WORLD_W = 3600 * WORLD_SCALE;
 export const WORLD_H = 2400 * WORLD_SCALE;
 

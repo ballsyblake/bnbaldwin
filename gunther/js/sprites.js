@@ -1,7 +1,7 @@
 // Paints every character in code, pixel by pixel, in any team colour. Painting them in code means
 // they are original art and recolour for free. (Scenery is painted the same way in scenery.js.)
 
-import { ctx, drawFrame, shadow } from './core.js';
+import { ctx, drawFrame, shadow, snap } from './core.js';
 
 // ---------------------------------------------------------------- colour helpers
 function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
@@ -279,7 +279,7 @@ export function drawUnit(sprite, kind, team, x, y, scale, anim, t, flip, hold) {
   // The shoulder sits at the front edge of the chest.
   const sx = (R.tx + R.tw - 2 - 16) * (flip ? -1 : 1), sy = 14 + R.oy + (col ? 1 : 0) - 16;
   ctx.save();
-  ctx.translate(Math.round(x + sx * scale), Math.round(y - 14 * scale + sy * scale));
+  ctx.translate(snap(x + sx * scale), snap(y - 14 * scale + sy * scale));
   ctx.rotate(hold.a);
   if (left) ctx.scale(1, -1);
   ctx.drawImage(weaponSprite(k, hold.drawn), (-WPX + (hold.push || 0)) * scale, -WPY * scale, WW * scale, WH * scale);
@@ -289,7 +289,7 @@ export function drawUnit(sprite, kind, team, x, y, scale, anim, t, flip, hold) {
 // A little covered wagon for merchant caravans on the world map.
 export function drawWagon(x, y, team, flip) {
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
+  ctx.translate(snap(x), snap(y));
   if (flip) ctx.scale(-1, 1);
   shadow(0, 4, 22);
   ctx.fillStyle = '#22180f'; ctx.fillRect(-20, -26, 36, 24);
@@ -310,7 +310,7 @@ export function drawWagon(x, y, team, flip) {
 
 // A banner on a pole, used above parties and settlements on the map.
 export function drawBanner(x, y, colour) {
-  x = Math.round(x); y = Math.round(y);
+  x = snap(x); y = snap(y);
   ctx.fillStyle = '#22180f'; ctx.fillRect(x - 1, y - 2, 4, 26);
   ctx.fillStyle = '#c8b48a'; ctx.fillRect(x, y, 2, 24);
   // The cloth ripples: each strip of it rides a wave that runs out from the pole.
