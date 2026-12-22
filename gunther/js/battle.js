@@ -3,13 +3,17 @@
 // walks to it and attacks, which is enough to give the feel of two lines crashing together.
 
 import { tutorialStart, tutorialTick, tutorialDraw } from './tutorial.js';
-import { ctx, view, keys, pointer, clamp, dist, rand, pick, text, shadow, bar, setHud, uiSet, uiBar, onKeyPress, getScene, noise, seeded, onResize, esc } from './core.js';
+import { ctx, view, keys, pointer, ZOOM, worldView, screenView, clamp, dist, rand, pick, text, shadow, bar, setHud, uiSet, uiBar, onKeyPress, getScene, noise, seeded, onResize, esc } from './core.js';
 import { drawUnit, swings } from './sprites.js';
 import { drawTree, drawRock, drawHouse, drawTent, drawCampfire, drawWeather, season, seasonBlend } from './scenery.js';
 import { TROOPS, FACTIONS } from './data.js';
 import { game, playerFit, skill, trainSkill, strength } from './state.js';
 
-const PX = 3;
+// The camera is pulled back like the map's (ZOOM), a little less on upright phones where the screen
+// is narrow and the sword needs to be read. Z is set when a battle starts.
+let Z = ZOOM;
+const battleZoom = () => view.portrait ? 2 / 3 : ZOOM;
+const PX = 6;                // one ground pixel = 6 field pixels = 3 screen pixels when zoomed out
 const HERO_SPEED = 115;      // soldiers walk at 58 to 100
 const HERO_FOCUS = 0.6;      // chance an enemy near Gunther picks him over the nearest man
 const HERO_HURT = 1.25;      // Gunther takes this much more damage than the raw blow (he is in the thick of it)
@@ -19,8 +23,10 @@ let ground = null;
 // The battlefield is bigger than the screen; the camera follows Gunther across it.
 const F = { W: 960, H: 540 };
 function sizeField(opts) {
-  const kx = opts.tutorial ? 1 : view.portrait ? 1.4 : 1.8, ky = opts.tutorial ? 1 : view.portrait ? 1.7 : 1.5;
-  F.W = Math.round(view.W * kx / PX) * PX; F.H = Math.round(view.H * ky / PX) * PX;
+  // In screens: the training fight fits on one, a real battle spreads past the edges.
+  Z = battleZoom();
+  const kx = opts.tutorial ? 1 : view.portrait ? 1.3 : 1.5, ky = opts.tutorial ? 1 : view.portrait ? 1.5 : 1.3;
+  F.W = Math.round(view.W / Z * kx / PX) * PX; F.H = Math.round(view.H / Z * ky / PX) * PX;
 }
 function buildGround(kind, people) {
   const W = F.W, H = F.H;
@@ -101,7 +107,7 @@ function buildGround(kind, people) {
 }
 
 // ---------------------------------------------------------------- battle scene
-const FIELD_CAP = () => F.W === view.W ? (view.portrait ? 18 : 24) : (view.portrait ? 24 : 32);     // most soldiers per side on the field at once
+const FIELD_CAP = () => battleScene.opts.tutorial ? (view.portrait ? 18 : 24) : (view.portrait ? 36 : 48);     // most soldiers per side on the field at once
 
 export const battleScene = {
   // opts: { enemy: { troops, faction, name }, kind: 'field' | 'forest' | 'hills' | 'camp' | 'stronghold', onEnd(result) }
@@ -144,8 +150,9 @@ export const battleScene = {
     this.cam = this.camTarget();
     this.hud();
   },
-  camTarget() { const H = this.hero; return { x: clamp(H.x - view.W / 2, 0, F.W - view.W), y: clamp(H.y - 26 - view.H / 2, 0, F.H - view.H) }; },
-  bounds() { return { x0: 40, y0: view.portrait ? 100 : 80, x1: F.W - 40, y1: F.H - (view.portrait ? 175 : 60) }; },
+  camTarget() { const H = this.hero, w = view.W / Z, h = view.H / Z; return { x: clamp(H.x - w / 2, 0, F.W - w), y: clamp(H.y - 26 - h / 2, 0, F.H - h) }; },
+  // Where soldiers may stand: clear of the field's edges and of the HUD bars (sized in screen pixels).
+  bounds() { return { x0: 40, y0: (view.portrait ? 100 : 80) / Z, x1: F.W - 40, y1: F.H - (view.portrait ? 175 : 60) / Z }; },
   // Battle HUD: a top bar with both sides and the odds, group cards bottom left, orders bottom right.
   hud() {
     const ORD = { charge: 'Charge', hold: 'Hold', follow: 'Follow', fallback: 'Fall back' };
@@ -360,8 +367,8 @@ export const battleScene = {
     // The camera eases after Gunther; the pointer is turned from screen to field coordinates.
     const ct = this.camTarget(), ce = Math.min(1, dt * 6);
     this.cam.x += (ct.x - this.cam.x) * ce; this.cam.y += (ct.y - this.cam.y) * ce;
-    const aimX = pointer.x + this.cam.x, aimY = pointer.y + this.cam.y;
-    this.tap = pointer.tap ? { x: pointer.tap.x + this.cam.x, y: pointer.tap.y + this.cam.y } : null; pointer.tap = null;
+    const aimX = pointer.x / Z + this.cam.x, aimY = pointer.y / Z + this.cam.y;
+    this.tap = pointer.tap ? { x: pointer.tap.x / Z + this.cam.x, y: pointer.tap.y / Z + this.cam.y } : null; pointer.tap = null;
     if (!H.dead && !this.over) {
       let mx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
       let my = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
@@ -755,8 +762,8 @@ export const battleScene = {
   },
   draw() {
     const W = view.W, Hh = view.H;
-    const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
-    ctx.save(); ctx.translate(-cx, -cy);
+    const cx = this.cam.x, cy = this.cam.y;
+    ctx.save(); worldView(Z, cx, cy);
     ctx.drawImage(ground.canvas, 0, 0, F.W, F.H);
     const things = [];
     if (ground.wall) { if (ground.wall.axis === 'x') drawWall(); else things.push({ y: ground.wall.pos + 12, draw: drawWall }); }
@@ -819,13 +826,13 @@ export const battleScene = {
     this.drawCombatMarks();
     for (const f of this.floats) { ctx.globalAlpha = clamp(1.4 - f.t * 1.6, 0, 1); text(f.msg, f.x, f.y - f.t * 26, 15, f.colour, 'center'); }
     ctx.globalAlpha = 1;
-    ctx.restore();
+    ctx.restore(); screenView();
     drawWeather(this.time);
     // Red marks on the edge of the screen point at enemies that are out of view.
     const marks = [];
     if (!this.over) for (const u of this.units) {
       if (u.side !== 1 || u.dead || u.fled) continue;
-      const ux = u.x - cx, uy = u.y - 26 - cy;
+      const ux = (u.x - cx) * Z, uy = (u.y - 26 - cy) * Z;
       if (ux > 0 && ux < W && uy > 0 && uy < Hh) continue;
       const ex = clamp(ux, 14, W - 14), ey = clamp(uy, view.portrait ? 96 : 76, Hh - (view.portrait ? 170 : 70)), a = Math.atan2(uy - ey, ux - ex);
       if (marks.some(m => Math.abs(m[0] - ex) + Math.abs(m[1] - ey) < 44)) continue;   // one mark for a clump

@@ -2,8 +2,8 @@
 // deer, fishing boats and trading ships, birds, drifting cloud shadows, and night falling when
 // Gunther makes camp. None of it is saved or affects the game; it only makes the map feel lived in.
 
-import { ctx, view, seeded, dist, rand, pick } from './core.js';
-import { WORLD_W, WORLD_H, SETTLEMENTS } from './data.js';
+import { ctx, view, seeded, dist, rand, pick, inScreen } from './core.js';
+import { WORLD_W, WORLD_H, MAP_K, SETTLEMENTS } from './data.js';
 import { game } from './state.js';
 import { terrainAt, T, decor, shoreValue, ISLAND } from './terrain.js';
 import { peopleOf } from './sieges.js';
@@ -105,7 +105,7 @@ export function buildLife() {
 
   // Deer keep to the edges of the woods, away from people.
   const dr = seeded(77);
-  for (let k = 0; k < 900 && herds.length < 20; k++) {
+  for (let k = 0; k < 900 * MAP_K * MAP_K && herds.length < 20 * MAP_K * MAP_K; k++) {
     const x = 200 + dr() * (WORLD_W - 400), y = 200 + dr() * (WORLD_H - 400);
     if (terrainAt(x, y) !== T.GRASS || !dryAround(x, y, 40)) continue;
     if (![[70, 0], [-70, 0], [0, 70], [0, -70]].some(([dx, dy]) => terrainAt(x + dx, y + dy) === T.FOREST)) continue;
@@ -128,7 +128,7 @@ export function buildLife() {
   for (let k = 0; k < 4; k++) ships.push({ u: k * 61 + 12, dir: k % 2 ? -1 : 1, x: 0, y: 0, flip: false });
 
   const cr = seeded(5150);
-  for (let k = 0; k < 11; k++) clouds.push({ x: cr() * (WORLD_W + 900) - 450, y: cr() * WORLD_H, w: 260 + cr() * 320, h: 120 + cr() * 120, lumps: [cr(), cr(), cr()] });
+  for (let k = 0; k < 11 * MAP_K * MAP_K; k++) clouds.push({ x: cr() * (WORLD_W + 900) - 450, y: cr() * WORLD_H, w: 260 + cr() * 320, h: 120 + cr() * 120, lumps: [cr(), cr(), cr()] });
 }
 
 function walkTo(o, speed, dt) {
@@ -144,7 +144,7 @@ function walkTo(o, speed, dt) {
 export function updateLife(dt, cam, P, camping) {
   if (!built) return;
   night += ((camping ? 1 : 0) - night) * Math.min(1, dt * 1.6);
-  const near = (x, y, m) => x > cam.x - m && x < cam.x + view.W + m && y > cam.y - m && y < cam.y + view.H + m;
+  const near = (x, y, m) => x > cam.x - m && x < cam.x + cam.w + m && y > cam.y - m && y < cam.y + cam.h + m;
   for (const s of SETTLEMENTS) {
     const L = sites[s.id];
     if (!L || !near(s.x, s.y, 320)) continue;
@@ -199,8 +199,8 @@ export function updateLife(dt, cam, P, camping) {
   flockIn -= dt;
   if (flockIn <= 0 && flocks.length < 3) {
     flockIn = rand(5, 12);
-    const left = Math.random() < 0.5, y = cam.y + rand(0, view.H);
-    const f = { x: left ? cam.x - 60 : cam.x + view.W + 60, y, vx: (left ? 1 : -1) * rand(70, 110), vy: rand(-26, 26), birds: [] };
+    const left = Math.random() < 0.5, y = cam.y + rand(0, cam.h);
+    const f = { x: left ? cam.x - 60 : cam.x + cam.w + 60, y, vx: (left ? 1 : -1) * rand(70, 110), vy: rand(-26, 26), birds: [] };
     for (let k = 0, n = 2 + Math.floor(Math.random() * 5); k < n; k++) f.birds.push({ dx: -Math.abs(k - n / 2) * 16 * (left ? 1 : -1) + rand(-5, 5), dy: (k - n / 2) * 14 + rand(-4, 4), ph: Math.random() * 6 });
     flocks.push(f);
   }
@@ -281,7 +281,7 @@ export function siteSmoke(s, x, y, t) {
 // The darkness that falls when Gunther camps, with a pool of light round every fire and window.
 let dark = null;
 function drawNight(cam, P, t, onScreen) {
-  const W = view.W, H = view.H, k = 4;
+  const W = cam.w, H = cam.h, k = 4 / cam.z;   // world pixels per pixel of the darkness layer
   if (!dark || dark.width !== Math.ceil(W / k) || dark.height !== Math.ceil(H / k)) { dark = document.createElement('canvas'); dark.width = Math.ceil(W / k); dark.height = Math.ceil(H / k); }
   const g = dark.getContext('2d');
   g.globalCompositeOperation = 'source-over';
@@ -327,6 +327,6 @@ export function drawSky(cam, P, t, onScreen) {
     ctx.fill();
   }
   for (const f of flocks) for (const b of f.birds) drawBird(f.x + b.dx - cam.x, f.y + b.dy - cam.y, t + b.ph, false, 46);
-  drawWeather(t);
   if (night > 0.01) drawNight(cam, P, t, onScreen);
+  inScreen(() => drawWeather(t));
 }

@@ -9,7 +9,7 @@
 // later text, and later steps, can check with "if" or "unless".
 
 import { showPanel, hidePanel, panelOpen, rand, esc, setScene } from './core.js';
-import { STORY, RACES, TROOPS } from './data.js';
+import { STORY, RACES, TROOPS, MAP_K } from './data.js';
 import { game, note, chronicle, site, addTroops, changeRelation, save, troopCount, partyLimit } from './state.js';
 import { spawnParty, mapScene } from './world.js';
 import { battleScene } from './battle.js';
@@ -49,7 +49,7 @@ export function storyTick() {
 
 function placeFoe(st) {
   const P = st.at === 'player' ? { x: mapScene.pos.x, y: mapScene.pos.y } : site(st.near);
-  const ax = P.x + (st.dx || 0), ay = P.y + (st.dy || 0), r = st.spread || 150;
+  const ax = P.x + (st.dx || 0) * MAP_K, ay = P.y + (st.dy || 0) * MAP_K, r = (st.spread || 150) * MAP_K;
   const spec = st.party;
   const p = spawnParty(spec.faction, 'story', spec.name, Object.assign({}, spec.troops), ax + rand(-r, r), ay + rand(-r, r),
     { story: chapter().id, quest: true, anchor: { x: ax, y: ay }, desc: spec.desc, gold: 80 });

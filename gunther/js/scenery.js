@@ -3,7 +3,7 @@
 // so the art is original, changes with the seasons, and needs no picture files.
 // This file also knows the season and the weather, and draws rain, snow, mist and smoke.
 
-import { ctx, view } from './core.js';
+import { ctx, view, snap } from './core.js';
 import { YEAR_DAYS, DAY_SECONDS } from './data.js';
 import { game } from './state.js';
 
@@ -75,7 +75,7 @@ function made(key, fn) { return cache[key] || (cache[key] = fn()); }
 // Draws a painted picture with the point (ax, ay) of the picture at x, y on screen.
 function put(c, x, y, ax, ay, flip, scale) {
   const k = scale || S;
-  x = Math.round(x); y = Math.round(y);
+  x = snap(x); y = snap(y);
   if (flip) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(c, -ax * k, -ay * k, c.width * k, c.height * k); ctx.restore(); }
   else ctx.drawImage(c, x - ax * k, y - ay * k, c.width * k, c.height * k);
 }
@@ -368,7 +368,7 @@ export function drawProp(name, x, y, flip) {
 }
 // The turning sails of a windmill whose foot is at x, y.
 export function drawMillSails(x, y, t) {
-  const hx = Math.round(x), hy = Math.round(y - 17 * S);
+  const hx = snap(x), hy = snap(y - 17 * S);
   const a = t * (windy() ? 2.2 : 0.8);
   ctx.save(); ctx.translate(hx, hy);
   for (let k = 0; k < 4; k++) {
@@ -387,7 +387,7 @@ export function drawMillSails(x, y, t) {
 const FIELD = [['#8a6a42', '#6fae4a'], ['#7aa844', '#9cc85a'], ['#d9a94a', '#f0cc66'], ['#b9a890', '#eef2f4']];
 export function drawField(x, y, w, h, t, hsh) {
   const s = seasonFor(hsh), cols = FIELD[s];
-  x = Math.round(x); y = Math.round(y);   // whole pixels only: snapping to the art grid made it judder against the ground
+  x = snap(x); y = snap(y);   // whole pixels only: snapping to the art grid made it judder against the ground
   ctx.fillStyle = 'rgba(60, 44, 24, 0.55)'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
   ctx.fillStyle = cols[0]; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = cols[1];

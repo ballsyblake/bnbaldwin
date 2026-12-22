@@ -2,19 +2,19 @@
 // merchant caravans go about their own business, whether or not Gunther is watching. Time only passes while you are moving or
 // camping, so you can always stop and think.
 
-import { uiMin, ctx, view, pointer, clamp, dist, rand, randInt, pick, text, shadow, setHud, uiSet, uiBar, uiShow, setScene, panelOpen, onKeyPress, getScene, seeded, esc, FONT } from './core.js';
+import { uiMin, canvas, ctx, view, pointer, ZOOM, worldView, screenView, clamp, dist, rand, randInt, pick, text, shadow, setHud, uiSet, uiBar, uiShow, setScene, panelOpen, onKeyPress, getScene, seeded, esc, FONT } from './core.js';
 import { drawUnit, drawWagon, drawBanner } from './sprites.js';
 import { drawTree, drawRock, drawHouse, drawKeep, drawTent, drawProp, drawSmoke, drawCampfire, season, seasonBlend, weatherName, SEASONS } from './scenery.js';
 import { updateLife, drawGroundLife, lifeThings, siteSmoke, drawSky, nightAmount } from './ambient.js';
 import { year, lordDies } from './dynasty.js';
 import { siegeTarget, isHeld, besiegers, peopleOf } from './sieges.js';
 import { storyTick, storyPlaces } from './story.js';
-import { WORLD_W, WORLD_H, DAY_SECONDS, YEAR_DAYS, SETTLEMENTS, FACTIONS, TROOPS, KINGDOMS, ORC_CHIEFS, LORDS, RACES, raceOf } from './data.js';
+import { WORLD_W, WORLD_H, MAP_K, DAY_SECONDS, YEAR_DAYS, SETTLEMENTS, FACTIONS, TROOPS, KINGDOMS, ORC_CHIEFS, LORDS, RACES, raceOf } from './data.js';
 import { terrainLook, decor, waves, isLand, speedAt, nearestLand, terrainAt, T } from './terrain.js';
 import { relationWord, campGarrison, game, log, note, hostile, strength, playerStrength, troopCount, partyLimit, partySpeed, foodStock, foodPerDay, dailyTick, site, save, lord, lordState, hasTrait, chronicle, prisonerCount } from './state.js';
 import { openSettlement, openEncounter, openParty, autoResolve, openSuccession } from './menus.js';
 
-const SIGHT = 360;
+const SIGHT = 360 * MAP_K;      // how far parties see, in world pixels
 
 // ---------------------------------------------------------------- parties
 export function partyById(id) { return game.parties.find(p => p.id === id); }
@@ -86,7 +86,7 @@ export function spawnOutlaws(x, y, extra, type) {
     for (let k = 0; k < 60; k++) {
       x = rand(200, WORLD_W - 200); y = rand(200, WORLD_H - 200);
       const ground = k < 40 ? band.ground.includes(terrainAt(x, y)) : isLand(x, y);
-      if (ground && towns.every(t => dist(t.x, t.y, x, y) > 420) && others.every(o => dist(o.x, o.y, x, y) > 350) && dist(x, y, mapScene.pos.x, mapScene.pos.y) > 500) break;
+      if (ground && towns.every(t => dist(t.x, t.y, x, y) > 420 * MAP_K) && others.every(o => dist(o.x, o.y, x, y) > 350 * MAP_K) && dist(x, y, mapScene.pos.x, mapScene.pos.y) > 500 * MAP_K) break;
     }
   }
   return makeParty('outlaws', 'outlaws', boss + "'s " + band.word, troops, x, y, Object.assign({ band: kind, anchor: { x, y }, gold: randInt(40, 120), desc: band.desc }, extra || {}));
@@ -205,19 +205,19 @@ function think(p) {
     const want = p.lord && ((hasTrait(p.lord, 'greedy') && o.kind === 'caravan') || (hasTrait(p.lord, 'honourable') && o.faction === 'outlaws')) ? 0.6 : 1;
     // One hunter per quarry: if someone else is already after it, leave it to them unless it is
     // right on top of us. Stops every lord on the map piling onto the one band in sight.
-    if (o.id !== 'player' && d > 150 && claimed(o, p)) continue;
+    if (o.id !== 'player' && d > 150 * MAP_K && claimed(o, p)) continue;
     if (them > me * fleeOdds && d < threatD) { threat = o; threatD = d; }
     else if (me > them * attackOdds && p.kind !== 'caravan' && d * want < preyD) { prey = o; preyD = d * want; }
   }
-  if (threat && threatD < 260) {
+  if (threat && threatD < 260 * MAP_K) {
     // Run away.
     const a = Math.atan2(p.y - threat.y, p.x - threat.x);
-    const spot = landNear(p.x + Math.cos(a) * 240, p.y + Math.sin(a) * 240, 60);
+    const spot = landNear(p.x + Math.cos(a) * 240 * MAP_K, p.y + Math.sin(a) * 240 * MAP_K, 60 * MAP_K);
     p.tx = spot.x; p.ty = spot.y; p.mode = 'flee'; p.chase = null; p.siege = null;
     return;
   }
   // A party on its way to raid sticks to the plan unless something worth chasing is very close.
-  if (prey && (!['raid', 'siege', 'besiege'].includes(p.mode) || preyD < 120)) { p.mode = 'chase'; p.chase = prey.id; p.tx = prey.x; p.ty = prey.y; return; }
+  if (prey && (!['raid', 'siege', 'besiege'].includes(p.mode) || preyD < 120 * MAP_K)) { p.mode = 'chase'; p.chase = prey.id; p.tx = prey.x; p.ty = prey.y; return; }
   p.chase = null;
   const arrived = dist(p.x, p.y, p.tx, p.ty) < 12;
   if (p.kind === 'caravan') {
@@ -232,7 +232,7 @@ function think(p) {
     if (dist(p.x, p.y, v.x, v.y) < 50) {
       game.sites[v.id].raided = 10; game.sites[v.id].recruits = 0;
       const who = p.lord ? lord(p.lord).name : p.name;
-      if (dist(v.x, v.y, mapScene.pos.x, mapScene.pos.y) < 1400 || p.lord) note(who + (p.lord ? ' has' : ' have') + ' raided ' + v.name + '!', '#ff9a8a');
+      if (dist(v.x, v.y, mapScene.pos.x, mapScene.pos.y) < 1400 * MAP_K || p.lord) note(who + (p.lord ? ' has' : ' have') + ' raided ' + v.name + '!', '#ff9a8a');
       chronicle(who + ' burned the village of ' + v.name + '.');
       if (isHeld(v)) note('Your village ' + v.name + ' has been burned!', '#ff6a5a');
       p.mode = 'idle'; p.raid = null; p.tx = p.x; p.ty = p.y;
@@ -254,7 +254,7 @@ function think(p) {
   if (p.mode === 'besiege') return;
   if (!arrived && p.mode !== 'idle') return;
   if ((p.kind === 'warband' || p.kind === 'outlaws') && !p.quest && Math.random() < 0.25) {
-    const villages = SETTLEMENTS.filter(s => s.kind === 'village' && !game.sites[s.id].raided && dist(s.x, s.y, p.x, p.y) < 1100);
+    const villages = SETTLEMENTS.filter(s => s.kind === 'village' && !game.sites[s.id].raided && dist(s.x, s.y, p.x, p.y) < 1100 * MAP_K);
     if (villages.length) { const v = pick(villages); p.mode = 'raid'; p.raid = v.id; p.tx = v.x; p.ty = v.y; return; }
   }
   if (p.lord) {
@@ -270,14 +270,14 @@ function think(p) {
     }
     // An honourable lord rides out after outlaws, wherever they are.
     if (hasTrait(p.lord, 'honourable') && Math.random() < 0.5) {
-      const orcs = game.parties.filter(o => o.faction === 'outlaws' && !o.quest && dist(o.x, o.y, p.x, p.y) < 1300 && !claimed(o, p));
+      const orcs = game.parties.filter(o => o.faction === 'outlaws' && !o.quest && dist(o.x, o.y, p.x, p.y) < 1300 * MAP_K && !claimed(o, p));
       if (orcs.length) { const o = pick(orcs); const spot = landNear(o.x, o.y, 40); p.tx = spot.x; p.ty = spot.y; p.mode = 'wander'; p.ride = o.id; return; }
     }
   }
   // A lord wanders their own lands; a kingdom that has lost them all hangs about its old seat.
   const own = p.lord ? SETTLEMENTS.filter(s => s.faction === p.faction) : [];
   const home = p.lord ? (own.length ? pick(own) : site(lord(p.lord).home)) : (p.anchor || site(p.home));
-  const spot = landNear(home.x, home.y, p.kind === 'warband' || p.kind === 'outlaws' ? 520 : 420);
+  const spot = landNear(home.x, home.y, (p.kind === 'warband' || p.kind === 'outlaws' ? 520 : 420) * MAP_K);
   p.tx = spot.x; p.ty = spot.y; p.mode = 'wander'; p.ride = null;
 }
 
@@ -302,7 +302,7 @@ function aiClash(a, b) {
   win.troops = res.aWins ? res.a : res.b;
   lose.gone = true;
   win.gold += lose.gold;
-  if (dist(win.x, win.y, mapScene.pos.x, mapScene.pos.y) < 1000 || win.lord || lose.lord) note(win.name + ' defeated ' + lose.name + '.', '#d8dce6');
+  if (dist(win.x, win.y, mapScene.pos.x, mapScene.pos.y) < 1000 * MAP_K || win.lord || lose.lord) note(win.name + ' defeated ' + lose.name + '.', '#d8dce6');
   const near = nearestPlace(lose.x, lose.y);
   if (lose.lord) {
     // A beaten lord either escapes or is taken prisoner by a rival kingdom.
@@ -429,15 +429,17 @@ export const mapScene = {
       }
       const cam = this.camera();
       const pos = view.portrait ? 'left:calc(var(--cu) * 120);top:calc(var(--cu) * ' + (view.H - 380) + ')'
-        : (() => { const mm = this.minimap(), x = clamp(s.x - cam.x + 70, 10, view.W - 200);
+        : (() => { const mm = this.minimap(), x = clamp((s.x - cam.x) * cam.z + 50, 10, view.W - 200);
             const minTop = uiMin('minimap') ? 60 : x + 190 > mm.x ? mm.y + mm.h + 60 : 140;   // keep clear of the minimap and its legend
-            return 'left:calc(var(--cu) * ' + x + ');top:calc(var(--cu) * ' + clamp(s.y - cam.y - 100, minTop, view.H - 220) + ')'; })();
+            return 'left:calc(var(--cu) * ' + x + ');top:calc(var(--cu) * ' + clamp((s.y - cam.y) * cam.z - 70, minTop, view.H - 220) + ')'; })();
       if (el && el.dataset.pos !== pos) { el.dataset.pos = pos; el.style.cssText = pos; }
     }
   },
+  // The camera looks down from far up (ZOOM): w x h world pixels fill the screen. Its corner sits
+  // on a whole device pixel, so everything fixed to the ground moves together with it.
   camera() {
-    // Whole pixels, so everything fixed to the ground moves together with it.
-    return { x: Math.round(clamp(this.pos.x - view.W / 2, 0, WORLD_W - view.W)), y: Math.round(clamp(this.pos.y - view.H / 2, 0, WORLD_H - view.H)) };
+    const z = this.zoom || ZOOM, w = view.W / z, h = view.H / z, d = view.k * z;
+    return { x: Math.round(clamp(this.pos.x - w / 2, 0, WORLD_W - w) * d) / d, y: Math.round(clamp(this.pos.y - h / 2, 0, WORLD_H - h) * d) / d, w, h, z };
   },
   minimap() {
     const w = view.portrait ? 150 : 180, h = w * WORLD_H / WORLD_W;
@@ -445,11 +447,12 @@ export const mapScene = {
   },
   // What is under the pointer: a party, a settlement or nothing.
   pickAt(sx, sy) {
-    const cam = this.camera(), wx = sx + cam.x, wy = sy + cam.y;
-    let best = null, bd = 34;
+    const cam = this.camera(), wx = sx / cam.z + cam.x, wy = sy / cam.z + cam.y;
+    // Generous for fingers: at least 20 screen pixels round a party, whatever the zoom.
+    let best = null, bd = Math.max(34, 20 / cam.z);
     for (const p of game.parties) { const d = dist(wx, wy, p.x, p.y - 18); if (d < bd) { bd = d; best = { party: p }; } }
     if (best) return best;
-    for (const s of SETTLEMENTS) if (dist(wx, wy, s.x, s.y - 10) < 60) return { site: s };
+    for (const s of SETTLEMENTS) if (dist(wx, wy, s.x, s.y - 10) < (s.kind === 'town' ? 80 : 60)) return { site: s };
     return null;
   },
   update(dt) {
@@ -489,8 +492,8 @@ export const mapScene = {
         this.target = spot;
       } else if (pointer.clicked) {
         const hit = this.pickAt(pointer.x, pointer.y);
-        this.target = hit || { x: pointer.x + cam.x, y: pointer.y + cam.y };
-      } else this.target = { x: pointer.x + cam.x, y: pointer.y + cam.y };
+        this.target = hit || { x: pointer.x / cam.z + cam.x, y: pointer.y / cam.z + cam.y };
+      } else this.target = { x: pointer.x / cam.z + cam.x, y: pointer.y / cam.z + cam.y };
       if (this.camping) { this.camping = false; this.hud(); }
       if (!this.speed) { this.speed = 1; this.hud(); }
     }
@@ -548,7 +551,7 @@ export const mapScene = {
         if (prey) { p.tx = prey.x; p.ty = prey.y; }
       }
       const base = p.kind === 'caravan' ? 105 : p.band === 'poachers' ? 170 : (p.kind === 'warband' || p.kind === 'outlaws' ? 150 : 140);
-      moveParty(p, base * (1 - Math.min(0.35, partySize(p) * 0.008)), wdt);
+      moveParty(p, base * MAP_K * (1 - Math.min(0.35, partySize(p) * 0.008)), wdt);
     }
     // Meetings between parties.
     for (let i = 0; i < game.parties.length; i++) {
@@ -574,9 +577,11 @@ export const mapScene = {
   },
   draw() {
     const cam = this.camera();
-    const W = view.W, H = view.H;
     ctx.fillStyle = '#2e80a0';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, view.W, view.H);
+    // Everything on the island is drawn from the zoomed-out camera, in world pixels.
+    const W = cam.w, H = cam.h;
+    worldView(cam.z);
     // The island as it looks this season; a new season fades in over its first two days.
     const blend = seasonBlend();
     ctx.drawImage(terrainLook(blend < 1 ? (season() + 3) % 4 : season()), Math.round(-cam.x), Math.round(-cam.y), WORLD_W, WORLD_H);
@@ -661,9 +666,10 @@ export const mapScene = {
       ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(tx, ty, 10 + Math.sin(this.time * 6) * 2, 5, 0, 0, Math.PI * 2); ctx.stroke();
     }
+    screenView();
     if (this.hover) this.drawTooltip(this.hover, cam);
     if (this.camping) {
-      text('Camping... time passes', W / 2, H / 2 - 80, 22, '#ffe08a', 'center');
+      text('Camping... time passes', view.W / 2, view.H / 2 - 80, 22, '#ffe08a', 'center');
     }
     this.drawHud();
     if (this.bigMap) this.drawBigMap();
@@ -773,7 +779,7 @@ export const mapScene = {
       }
       const cam = this.camera();
       ctx.strokeStyle = '#f4ead2'; ctx.lineWidth = 1;
-      ctx.strokeRect(mm.x + cam.x * sx, mm.y + cam.y * sy, view.W * sx, view.H * sy);
+      ctx.strokeRect(mm.x + cam.x * sx, mm.y + cam.y * sy, cam.w * sx, cam.h * sy);
       ctx.fillStyle = '#f2c14e'; ctx.fillRect(mm.x + this.pos.x * sx - 2, mm.y + this.pos.y * sy - 2, 5, 5);
     }
     // Event feed, above the speed controls.
@@ -867,6 +873,15 @@ onKeyPress(k => {
   if (k === 'e') mapScene.enterNear();
   if (k === 'c') mapScene.toggleCamp();
   if (k === ' ') { mapScene.speed = mapScene.speed ? 0 : 1; mapScene.hud(); }
+  // Zoom in for a closer look, out for the lie of the land.
+  if (k === '=' || k === '+') mapScene.zoom = 1;
+  if (k === '-') mapScene.zoom = ZOOM;
 });
+// The mouse wheel does the same.
+canvas.addEventListener('wheel', e => {
+  if (getScene() !== mapScene || panelOpen()) return;
+  mapScene.zoom = e.deltaY < 0 ? 1 : ZOOM;
+  e.preventDefault();
+}, { passive: false });
 
 export { TROOPS, terrainAt, T };

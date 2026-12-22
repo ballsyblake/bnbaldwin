@@ -14,7 +14,17 @@
     {"id": "camp-west", "name": "Bonepit Camp", "kind": "village", "faction": "horde", "bound": "skullrock", "x": 1180, "y": 640, "makes": ["fish", "wool"], "wants": ["ale"]},
     {"id": "camp-mid", "name": "Gutrot Camp", "kind": "village", "faction": "horde", "bound": "skullrock", "x": 2080, "y": 760, "makes": ["grain"], "wants": ["tools"]},
     {"id": "camp-east", "name": "Fangmire Camp", "kind": "village", "faction": "horde", "bound": "skullrock", "x": 2640, "y": 640, "makes": ["iron"], "wants": ["grain"]},
-    {"id": "skullrock", "name": "Skullrock", "kind": "town", "faction": "horde", "x": 1700, "y": 420, "art": 0, "makes": ["iron", "wool"], "wants": ["ale", "grain", "spice"]}
+    {"id": "skullrock", "name": "Skullrock", "kind": "town", "faction": "horde", "x": 1700, "y": 420, "art": 0, "makes": ["iron", "wool"], "wants": ["ale", "grain", "spice"]},
+    {"id": "thornby", "name": "Thornby", "kind": "village", "faction": "vale", "bound": "brightwater", "x": 420, "y": 1250, "makes": ["fish", "wool"], "wants": ["tools"]},
+    {"id": "hollins-ford", "name": "Hollins Ford", "kind": "village", "faction": "vale", "bound": "brightwater", "x": 1000, "y": 1060, "makes": ["grain", "ale"], "wants": ["spice"]},
+    {"id": "crossways", "name": "Crossways", "kind": "village", "faction": "free", "bound": "fairmeet", "x": 1560, "y": 1800, "makes": ["grain", "ale"], "wants": ["iron"]},
+    {"id": "ferrow", "name": "Ferrow", "kind": "village", "faction": "free", "bound": "fairmeet", "x": 2020, "y": 1180, "makes": ["wool", "grain"], "wants": ["fish"]},
+    {"id": "kettlewick", "name": "Kettlewick", "kind": "village", "faction": "march", "bound": "redcliff", "x": 3120, "y": 1720, "makes": ["fish", "wool"], "wants": ["tools"]},
+    {"id": "harrowgate", "name": "Harrowgate", "kind": "village", "faction": "march", "bound": "redcliff", "x": 2480, "y": 1200, "makes": ["grain"], "wants": ["ale", "tools"]},
+    {"id": "lindmere", "name": "Lindmere", "kind": "village", "faction": "elves", "race": "elf", "bound": "elthir", "x": 900, "y": 2170, "makes": ["timber", "fish"], "wants": ["iron"]},
+    {"id": "aelwen-glade", "name": "Aelwen Glade", "kind": "village", "faction": "elves", "race": "elf", "bound": "elthir", "x": 380, "y": 1700, "makes": ["wool", "timber"], "wants": ["tools"]},
+    {"id": "greyhelm", "name": "Greyhelm", "kind": "village", "faction": "dwarves", "race": "dwarf", "bound": "dunmar", "x": 2660, "y": 980, "makes": ["tools", "iron"], "wants": ["ale"]},
+    {"id": "coldforge", "name": "Coldforge", "kind": "village", "faction": "dwarves", "race": "dwarf", "bound": "dunmar", "x": 3280, "y": 1320, "makes": ["iron"], "wants": ["grain", "timber"]}
   ],
   "roads": [
     ["millford", "brightwater"],
@@ -29,6 +39,16 @@
     ["silverbrook", "oakhollow"],
     ["silverbrook", "fairmeet"],
     ["dunmar", "stonefold"],
-    ["dunmar", "irondeep"]
+    ["dunmar", "irondeep"],
+    ["thornby", "brightwater"],
+    ["hollins-ford", "brightwater"],
+    ["crossways", "fairmeet"],
+    ["ferrow", "fairmeet"],
+    ["kettlewick", "redcliff"],
+    ["harrowgate", "redcliff"],
+    ["lindmere", "elthir"],
+    ["aelwen-glade", "elthir"],
+    ["greyhelm", "dunmar"],
+    ["coldforge", "dunmar"]
   ]
 }
