@@ -7,6 +7,7 @@ import { ctx, view, keys, pointer, ZOOM, worldView, screenView, clamp, dist, ran
 import { drawUnit, swings } from './sprites.js';
 import { drawTree, drawRock, drawHouse, drawTent, drawCampfire, drawWeather, season, seasonBlend } from './scenery.js';
 import { TROOPS, FACTIONS } from './data.js';
+import { PAL } from './terrain.js';
 import { game, playerFit, skill, trainSkill, strength } from './state.js';
 
 // The camera is pulled back like the map's (ZOOM), a little less on upright phones where the screen
@@ -38,9 +39,10 @@ function buildGround(kind, people) {
   const g = c.getContext('2d');
   const data = g.createImageData(c.width, c.height);
   const rnd = seeded(23);
-  const GRASS = [[188, 212, 88], [174, 204, 80], [158, 194, 76], [138, 178, 70]];
-  const HILL = [[178, 186, 120], [162, 170, 110]];
-  const DIRT = [[204, 170, 112], [192, 158, 102]], DIRT_EDGE = [178, 170, 92], TUFT = [206, 228, 112];
+  // The same colours as the world map, so a battle looks like the ground it was fought on.
+  const GRASS = [...PAL.grass, [78, 134, 46]];
+  const HILL = [PAL.hills[0], PAL.hills[1]];
+  const DIRT = [PAL.dirt, PAL.dirtEdge], DIRT_EDGE = [176, 156, 100], TUFT = PAL.tuft;
   const camp = kind === 'camp' || kind === 'stronghold';
   // A siege: a town wall across the field with two breaches. The town is on the enemy's side.
   const wall = kind === 'siege' ? (view.portrait
@@ -66,7 +68,11 @@ function buildGround(kind, people) {
         const s = noise(x / 120 + 40, y / 120 + 40) - Math.max(0, (110 - edge) / 110) * 0.4;
         if (kind === 'hills') col = s < 0.45 ? HILL[1] : HILL[0];
         else col = s < 0.25 ? GRASS[3] : (s < 0.4 ? GRASS[2] : (s < 0.62 ? GRASS[1] : GRASS[0]));
-        if (rnd() < 0.012) col = TUFT;
+        const r = rnd();
+        if (r < 0.012) col = TUFT;
+        else if (r < 0.0125 && kind !== 'hills') col = PAL.flower[r < 0.0123 ? 0 : 1];
+        // The woods round the edge cast the ground beneath them into shade.
+        if (edge < 70) col = col.map((v, q) => v + (PAL.forest[0][q] - v) * (kind === 'forest' ? 0.7 : 0.45) * (1 - edge / 70));
       }
       if (TINT) { const f = TINT[1] * (col === COBBLE[0] || col === COBBLE[1] || col === COBBLE[2] || col === DIRT[0] || col === DIRT[1] ? 0.45 : 1); col = col.map((v, q) => v + (TINT[0][q] - v) * f); }
       data.data[i] = col[0]; data.data[i + 1] = col[1]; data.data[i + 2] = col[2]; data.data[i + 3] = 255;
@@ -76,13 +82,13 @@ function buildGround(kind, people) {
   // A ring of trees around the edge, thicker in a forest.
   const trees = [];
   const tr = seeded(41);
-  const thick = kind === 'forest' ? 0.95 : 0.7;
+  const thick = kind === 'forest' ? 0.98 : 0.85;
   for (let y = -10; y < H + 40; y += 30) {
     for (let x = -10; x < W + 40; x += 30) {
       const jx = x + (tr() - 0.5) * 18, jy = y + (tr() - 0.5) * 18;
       const inside = jx > 40 && jx < W - 40 && jy > 80 && jy < H - 24;
       if (inside) continue;
-      if (tr() < thick) trees.push({ x: jx, y: jy, v: kind === 'hills' ? 0 : (tr() < 0.55 ? 2 : 1 + Math.floor(tr() * 3)), rock: kind === 'hills' && tr() < 0.5, h: tr() });
+      if (tr() < thick) trees.push({ x: jx, y: jy, v: kind === 'hills' ? 0 : (tr() < 0.6 ? 0 : 1 + Math.floor(tr() * 2)), rock: kind === 'hills' && tr() < 0.5, h: tr() });
     }
   }
   // Things to fight around.

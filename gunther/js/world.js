@@ -4,7 +4,7 @@
 
 import { uiMin, canvas, ctx, view, pointer, ZOOM, worldView, screenView, clamp, dist, rand, randInt, pick, text, shadow, setHud, uiSet, uiBar, uiShow, setScene, panelOpen, onKeyPress, getScene, seeded, esc, FONT } from './core.js';
 import { drawUnit, drawWagon, drawBanner } from './sprites.js';
-import { drawTree, drawRock, drawHouse, drawKeep, drawTent, drawProp, drawSmoke, drawCampfire, season, seasonBlend, weatherName, SEASONS } from './scenery.js';
+import { drawTree, drawBush, drawRock, drawHouse, drawKeep, drawTent, drawProp, drawSmoke, drawCampfire, season, seasonBlend, weatherName, SEASONS } from './scenery.js';
 import { updateLife, drawGroundLife, lifeThings, siteSmoke, drawSky, nightAmount } from './ambient.js';
 import { year, lordDies } from './dynasty.js';
 import { siegeTarget, isHeld, besiegers, peopleOf } from './sieges.js';
@@ -595,7 +595,7 @@ export const mapScene = {
   },
   draw() {
     const cam = this.camera();
-    ctx.fillStyle = '#2e80a0';
+    ctx.fillStyle = '#1a628c';
     ctx.fillRect(0, 0, view.W, view.H);
     // Everything on the island is drawn from the zoomed-out camera, in world pixels.
     const W = cam.w, H = cam.h;
@@ -608,10 +608,10 @@ export const mapScene = {
     for (const w of waves) {
       const sx = w.x - cam.x, sy = w.y - cam.y;
       if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
-      const a = Math.sin(this.time * 1.6 + w.phase);
+      const a = Math.sin(this.time * (w.river ? 2.4 : 1.6) + w.phase);
       if (a < 0.3) continue;
       ctx.globalAlpha = (a - 0.3) * 1.2;
-      ctx.fillRect(Math.round(sx), Math.round(sy), 9 + Math.round(a * 3) * 3, 3);
+      ctx.fillRect(Math.round(sx + (w.river ? a * 6 : 0)), Math.round(sy), (w.river ? 6 : 9) + Math.round(a * 3) * 3, 3);
     }
     ctx.globalAlpha = 1;
     const onScreen = (x, y, m) => x - cam.x > -m && x - cam.x < W + m && y - cam.y > -m && y - cam.y < H + m;
@@ -624,8 +624,9 @@ export const mapScene = {
       if (!onScreen(d.x, d.y, 60)) continue;
       things.push({ y: d.y, draw: () => {
         const x = d.x - cam.x, y = d.y - cam.y;
-        shadow(x, y + 12, 16);
+        if (!d.wood) shadow(x, y + 12, d.kind === 'bush' ? 11 : 16);
         if (d.kind === 'tree') drawTree(x, y, d.v, this.time, d.h);
+        else if (d.kind === 'bush') drawBush(x, y, d.v, d.h);
         else if (d.kind === 'rock') drawRock(x, y, d.v, d.h);
         else {
           const st = game.sites[d.site.id], ruined = st.raided > 0 || st.burned > 0;
