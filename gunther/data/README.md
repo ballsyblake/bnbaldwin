@@ -63,3 +63,18 @@ Any faction with `"kingdom": true` is a realm: it has lords, holds towns, and ma
 ## Story dialogue
 
 Scenes in `story.json` are played one line at a time. A line is a string (the narrator) or `{"who": "hob", "text": "..."}`, and either kind can carry `if` or `unless` with a story flag. `who` is an id in `cast`: `{"name": "Hob Carrow", "right": false, "face": {...}}`. The portrait is painted from `face`: `skin`, `hair`, `cloth`, `trim` and `hood` are colours; `style` is `short`, `long`, `bun`, `bald`, `hood`, `cap` or `helm`; `beard`, `old`, `smile`, `patch`, `tusks` are true or false; `circlet` is a colour; `{"paper": true, "seal": colour}` draws a letter. A choice's `text` can be a list of lines too.
+
+## reign.json (the endgame)
+
+What happens once Gunther holds every town, or his ruler does and he is a sworn vassal. The code is in js/reign.js.
+
+- `yearDays`: days from the crown to the landing. `startDefence`, `tax`: where the reign starts.
+- `kneel`: for each realm, the `lines` its ruler says and the `promise` it asks for.
+- `councils`: in order. `day` is days after the crown; `lines` are dialogue; each option has a `label`, an `end` (its line on the ending screen) and any of `gold`, `defence` (0 to 100), `tax` (gold a day), `all` (loyalty of every realm), `rel` ({realm: n}), `breaks` or `keeps` (the realm whose promise it tests), `foe` (multiplies the enemy's strength), `cede` (a town handed over), `burn` (villages), `delay` (days) and `flag` (`beach` or `walls`).
+- `hostPower`: enemy strength as a share of Gunther's own when the fleet lands, before defence is counted. `army`: the mix of troops, by strength. `landings` and `main`: where each host comes ashore and the town it marches on.
+- `aid`: how many men a realm sends, and the loyalty it takes.
+- `cast`: speakers, as in `story.json`. `realm:<id>` is whoever rules that realm, `liege` the ruler Gunther serves.
+
+A mod changes it with `"reign": {"councils": [...]}`; councils merge by `id`.
+
+`rules.json` also has `lordGrowthDays`: the day after which lords' armies stop growing.

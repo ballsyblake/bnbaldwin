@@ -9,9 +9,10 @@ import { updateLife, drawGroundLife, lifeThings, siteSmoke, drawSky, nightAmount
 import { year, lordDies } from './dynasty.js';
 import { siegeTarget, isHeld, besiegers, peopleOf } from './sieges.js';
 import { storyTick, storyPlaces } from './story.js';
-import { WORLD_W, WORLD_H, MAP_K, DAY_SECONDS, YEAR_DAYS, SETTLEMENTS, FACTIONS, TROOPS, KINGDOMS, ORC_CHIEFS, LORDS, RACES, raceOf } from './data.js';
+import { WORLD_W, WORLD_H, MAP_K, DAY_SECONDS, YEAR_DAYS, RULES, SETTLEMENTS, FACTIONS, TROOPS, KINGDOMS, ORC_CHIEFS, LORDS, RACES, raceOf } from './data.js';
 import { terrainLook, decor, waves, isLand, speedAt, nearestLand, terrainAt, T } from './terrain.js';
 import { relationWord, campGarrison, game, log, note, hostile, strength, playerStrength, troopCount, partyLimit, partySpeed, foodStock, foodPerDay, dailyTick, site, save, lord, lordState, hasTrait, chronicle, prisonerCount } from './state.js';
+import { reignTick } from './reign.js';
 import { openSettlement, openEncounter, openParty, autoResolve, openSuccession } from './menus.js';
 
 const SIGHT = 360 * MAP_K;      // how far parties see, in world pixels
@@ -112,7 +113,8 @@ export function spawnWarband(home, bonus, extra) {
 function spawnLordHost(l) {
   // Home is their own seat if the kingdom still holds it, otherwise anywhere it still holds.
   const home = [site(l.home)].concat(SETTLEMENTS.filter(s => s.faction === l.faction && s.kind === 'town'), SETTLEMENTS.filter(s => s.faction === l.faction)).find(s => s.faction === l.faction) || site(l.home);
-  const d = game.day;
+  // Armies stop growing after a while, or a long campaign could never be won.
+  const d = Math.min(game.day, RULES.lordGrowthDays);
   const down = LORDS.filter(o => o.faction === l.faction && lordState(o.id).status !== 'free').length;
   const m = 1 + down * 0.25 + (l.ruler ? 0.3 : 0);
   const n = x => Math.round(x * m);
@@ -152,12 +154,16 @@ export function populate() {
   // Old saves had faceless patrols; lords lead the armies now.
   game.parties = game.parties.filter(p => p.kind !== 'patrol');
   for (const l of LORDS) {
-    if (lordState(l.id).status !== 'free') continue;
+    if (lordState(l.id).status !== 'free' || !fields(l.faction)) continue;
     if (!game.parties.some(p => p.lord === l.id)) spawnLordHost(l);
   }
   const caravans = game.parties.filter(p => p.kind === 'caravan').length;
   for (let i = caravans; i < 3; i++) spawnCaravan();
 }
+
+// Does realm k still put lords in the field? Not once it has fallen, unless it swore to Gunther,
+// and not if it has lost all faith in the crown.
+function fields(k) { return game.sworn[k] ? game.relations[k] > -20 : !game.fallen[k]; }
 
 function partyStrength(p) { return p.faction === 'player' ? playerStrength() : strength(p.troops); }
 function partySize(p) { let n = 0; for (const t in p.troops) n += p.troops[t]; return n; }
@@ -194,9 +200,19 @@ function think(p) {
   const fleeOdds = bold ? 1.4 : 1.15;
   // A party sent to hunt Gunther down does nothing else.
   if (p.hunt) { p.mode = 'chase'; p.chase = 'player'; p.tx = player.x; p.ty = player.y; return; }
+  // The Dominion marches from town to town and nothing turns it aside but a battle.
+  if (p.kind === 'invader') {
+    if (p.mode !== 'siege' && p.mode !== 'besiege') {
+      const free = SETTLEMENTS.filter(s => s.kind === 'town' && s.faction !== 'vessen');
+      const open = free.filter(s => !game.parties.some(o => o !== p && o.kind === 'invader' && o.siege === s.id));
+      const t = (open.length ? open : free).sort((a, b) => dist(a.x, a.y, p.x, p.y) - dist(b.x, b.y, p.x, p.y))[0];
+      if (!t) return;
+      p.mode = 'siege'; p.siege = t.id;
+    }
+  }
   let threat = null, prey = null, threatD = Infinity, preyD = Infinity;
   for (const o of game.parties.concat([player])) {
-    if (o === p || !enemies(p, o)) continue;
+    if (o === p || p.kind === 'invader' || o.kind === 'invader' || !enemies(p, o)) continue;
     if (p.story && o.id === 'player') continue;   // story foes wait for Gunther to come to them
     const d = dist(p.x, p.y, o.x, o.y);
     if (d > SIGHT) continue;
@@ -464,6 +480,8 @@ export const mapScene = {
     if (game.pendingDeath) { openSuccession(game.pendingDeath); return; }
     storyTick();
     if (panelOpen()) return;
+    reignTick();
+    if (panelOpen()) return;
     this.hudTimer -= dt;
     if (this.hudTimer <= 0) { this.hudTimer = 0.15; this.refreshHud(); }
     const P = this.pos;
@@ -649,7 +667,7 @@ export const mapScene = {
       let label = s.name;
       if (st.raided) label += ' (raided)';
       if (st.burned) label += ' (burned)';
-      if (isHeld(s)) label += ' (yours)';
+      if (isHeld(s) && !game.reign) label += ' (yours)';
       if (s.kind === 'town' && besiegers(s).length) label += ' (besieged)';
       text(label, s.x - cam.x, s.y - cam.y + (s.kind === 'town' ? 54 : 40), 16, s.kind === 'camp' || s.kind === 'stronghold' ? '#ffb0a0' : '#fff', 'center');
     }
@@ -693,7 +711,7 @@ export const mapScene = {
     }
     for (const id of storyPlaces()) { const s = SETTLEMENTS.find(x => x.id === id); text('!', r.x + s.x * sx + 10, r.y + s.y * sy + 4, 18, '#ffd34a', 'center'); }
     for (const p of game.parties) {
-      if (dist(p.x, p.y, this.pos.x, this.pos.y) > SIGHT * 2.2 && !p.quest && !p.lord) continue;
+      if (dist(p.x, p.y, this.pos.x, this.pos.y) > SIGHT * 2.2 && !p.quest && !p.lord && p.kind !== 'invader') continue;
       ctx.fillStyle = partyColour(p); ctx.fillRect(r.x + p.x * sx - 2, r.y + p.y * sy - 2, 4, 4);
     }
     ctx.fillStyle = '#0d0b09'; ctx.fillRect(r.x + this.pos.x * sx - 5, r.y + this.pos.y * sy - 5, 10, 10);
@@ -773,7 +791,7 @@ export const mapScene = {
       }
       for (const id of storyPlaces()) { const s = SETTLEMENTS.find(x => x.id === id); ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 2; ctx.strokeRect(mm.x + s.x * sx - 5, mm.y + s.y * sy - 5, 10, 10); }
       for (const p of game.parties) {
-        if (dist(p.x, p.y, this.pos.x, this.pos.y) > SIGHT * 2.2 && !p.quest && !p.lord) continue;
+        if (dist(p.x, p.y, this.pos.x, this.pos.y) > SIGHT * 2.2 && !p.quest && !p.lord && p.kind !== 'invader') continue;
         ctx.fillStyle = partyColour(p);
         ctx.fillRect(mm.x + p.x * sx - 1, mm.y + p.y * sy - 1, 3, 3);
       }
@@ -820,6 +838,9 @@ function partyColour(p) {
 }
 
 function seasonText() {
+  const r = game.reign;
+  if (r && r.phase === 'rule') return '<span class="dangerc">Fleet lands in ' + Math.max(0, r.landDay - game.day) + 'd</span>';
+  if (r && r.phase === 'war') return '<span class="dangerc">Invasion: ' + game.parties.filter(p => p.kind === 'invader').length + ' hosts</span>';
   return SEASONS[season()] + ', year ' + year() + ' &middot; ' + weatherName();
 }
 // Renown turned into a level, so the HUD can show progress towards the next one.

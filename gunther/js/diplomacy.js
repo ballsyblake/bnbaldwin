@@ -85,7 +85,7 @@ function makeAlliance(a, b, against) {
 export function diplomacyTick() {
   for (const key of Object.keys(game.wars)) {
     const w = game.wars[key], [a, b] = key.split('|');
-    if (!FACTIONS[a] || !FACTIONS[b]) continue;
+    if (!FACTIONS[a] || !FACTIONS[b] || game.fallen[a] || game.fallen[b]) continue;
     w.timer--;
     if (w.on && (beaten(a) || beaten(b))) w.timer--;
     if (w.timer > 0) continue;
@@ -113,10 +113,12 @@ export function warsText() {
   const w = anyWar(), al = anyAlliance();
   const parts = w.map(([a, b]) => cap(name(a)) + ' and ' + name(b) + ' are at war.');
   parts.push(...al.map(([a, b]) => cap(name(a)) + ' and ' + name(b) + ' are allies.'));
-  return parts.length ? parts.join(' ') : 'All the realms are at peace.';
+  return parts.length ? parts.join(' ') : game.reign ? 'One crown, one island.' : 'All the realms are at peace.';
 }
 // One realm's standing with the others, for the island screen.
 export function standing(k) {
+  if (game.sworn[k]) return 'Sworn to you';
+  if (game.fallen[k]) return 'Fallen';
   const e = enemiesOf(k), al = alliesOf(k);
   return (e.length ? 'At war with ' + e.map(name).join(', ') : 'At peace') + (al.length ? '; allied with ' + al.map(name).join(', ') : '');
 }
