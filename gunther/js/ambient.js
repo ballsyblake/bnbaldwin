@@ -34,7 +34,7 @@ export function buildLife() {
     const people = peopleOf(s), town = s.kind === 'town';
     const L = sites[s.id] = { props: [], fields: [], sheep: [], folk: [], boats: [], spots: [], people };
     // The keep or hall and the houses round it are already standing.
-    const taken = [{ x: s.x, y: s.y, r: town ? 120 : 76 }];
+    const taken = [{ x: s.x, y: s.y, r: town ? 150 : 130 }];
     // Finds a free bit of open ground near the settlement.
     const spot = (r0, r1, room) => {
       for (let k = 0; k < 60; k++) {
@@ -88,7 +88,7 @@ export function buildLife() {
     if (town && people !== 'orc') { prop('stall', s.x - 44, s.y + 96); prop(makes.includes('spice') ? 'stall2' : 'barrels', s.x + 40, s.y + 100); L.spots.push({ x: s.x - 40, y: s.y + 108 }, { x: s.x + 34, y: s.y + 112 }); }
     if (!town && people === 'human') prop('well', s.x - 6, s.y + 76);
     // People walk between the houses, the gate and wherever the work is.
-    const houses = town ? [[-104, 14], [104, 10], [-84, 80], [88, 78]] : [[-50, 8], [48, 4], [-40, 60], [44, 56]];
+    const houses = town ? [[-104, 14], [104, 10], [-84, 80], [88, 78], [-148, 48], [146, 44]] : [[-70, 4], [68, 0], [-54, 66], [60, 62], [-120, 36], [118, 30]];
     for (const [dx, dy] of houses) L.spots.push({ x: s.x + dx, y: s.y + dy });
     L.spots.push({ x: s.x, y: s.y + (town ? 44 : 24) });
     const n = town ? 5 : 3;
