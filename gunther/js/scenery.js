@@ -43,12 +43,14 @@ export function spotHash(x, y) { const v = Math.sin(x * 12.9898 + y * 78.233) * 
 
 // ---------------------------------------------------------------- the painter
 // Paints a small picture with rectangles, then runs a dark outline round it.
+// outline can be false (none) or [r, g, b] for a coloured outline; the default is near-black brown.
 function paint(w, h, fn, outline) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
   fn((x, y, ww, hh, col) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); });
   if (outline !== false) {
+    const oc = outline || [24, 16, 12];
     const d = g.getImageData(0, 0, w, h), a = d.data;
     const solid = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) solid[i] = a[i * 4 + 3] > 0 ? 1 : 0;
@@ -56,7 +58,7 @@ function paint(w, h, fn, outline) {
       const k = y * w + x;
       if (solid[k]) continue;
       if ((x > 0 && solid[k - 1]) || (x < w - 1 && solid[k + 1]) || (y > 0 && solid[k - w]) || (y < h - 1 && solid[k + w])) {
-        a[k * 4] = 13; a[k * 4 + 1] = 11; a[k * 4 + 2] = 9; a[k * 4 + 3] = 255;
+        a[k * 4] = oc[0]; a[k * 4 + 1] = oc[1]; a[k * 4 + 2] = oc[2]; a[k * 4 + 3] = 255;
       }
     }
     g.putImageData(d, 0, 0);
@@ -81,55 +83,74 @@ function put(c, x, y, ax, ay, flip, scale) {
 }
 
 // ---------------------------------------------------------------- trees and rocks
-const PINE = ['#2c6a44', '#3d8752', '#5aa868'], ELF = ['#2a8674', '#42ad92', '#8fe2c4'];
+// Four tones for each canopy, darkest first: shadow, body, light, highlight. Light comes from the
+// top left, as in the reference maps. Index by season: spring, summer, autumn, winter (null = bare).
+const PINE = ['#15392f', '#1f5443', '#2c6f55', '#4a9470'], PINE_W = ['#173a33', '#24503f', '#33664f', '#4f7f68'];
+const ELF = ['#1d5c55', '#2a8674', '#42ad92', '#8fe2c4'];
 const LEAF = {
-  oak: [['#5aa848', '#84c95a', '#b6e47c'], ['#3f8f3e', '#62b04c', '#93d266'], ['#b5562a', '#dc8430', '#f2b84a'], null],
-  birch: [['#6fb84e', '#9ad65e', '#cdf08c'], ['#4f9f48', '#78c256', '#a9de70'], ['#c8962a', '#e9c440', '#f8e480'], null],
-  pine: [PINE, PINE, PINE, PINE],
+  oak: [['#2a5f2a', '#3b7d36', '#56a044', '#86c060'], ['#28592a', '#386f34', '#4f8f3f', '#76b252'], ['#7a3a1c', '#b5562a', '#dc8430', '#f2b84a'], null],
+  birch: [['#3f7f34', '#5a9e42', '#7fc054', '#b0de7c'], ['#356c2e', '#4d8a3a', '#6aa94a', '#97cc66'], ['#8a6418', '#c8962a', '#e9c440', '#f8e480'], null],
+  pine: [PINE, PINE, PINE, PINE_W],
   elf: [ELF, ELF, ELF, ELF]
 };
+const TREE_OUT = [16, 34, 26];
 export const TREE_KINDS = ['pine', 'oak', 'birch', 'elf'];
 
+// A round clump of leaves: dark underside, body, lit top-left, a few bright flecks.
+function clump(r, cx, cy, rx, ry, pal) {
+  blob(r, cx, cy + 1, rx, ry, pal[0]);
+  blob(r, cx, cy, rx, ry - 1, pal[1]);
+  blob(r, cx - Math.ceil(rx / 3), cy - Math.ceil(ry / 3), Math.ceil(rx * 0.55), Math.ceil(ry * 0.5), pal[2]);
+  r(cx - Math.ceil(rx / 2), cy - Math.ceil(ry / 2), 1, 1, pal[3]); r(cx - Math.ceil(rx / 4), cy - ry + 1, 2, 1, pal[3]);
+}
 // lean is -1, 0 or 1: the top of the tree leans that way, which is how the trees sway.
 function paintTree(kind, s, lean) {
-  return paint(22, 28, r => {
+  return paint(22, 30, r => {
     const pal = LEAF[kind][s], snow = s === 3;
     const pale = kind === 'birch' || kind === 'elf';
-    const bark = pale ? '#e6e0d0' : WOOD, barkD = pale ? '#b9b2a0' : WOOD_D;
+    const bark = pale ? '#e6e0d0' : '#7a4e2c', barkD = pale ? '#b9b2a0' : '#4e3018';
     if (kind === 'pine') {
-      r(10, 21, 2, 5, bark); r(10, 21, 1, 5, barkD);
-      for (let y = 2; y < 22; y++) {
-        const i = y - 2, half = 1 + (i % 5) + Math.floor(i / 5), sh = y < 12 ? lean : 0, third = Math.floor(half / 3);
-        r(11 - half + sh, y, half * 2, 1, pal[1]);
-        r(11 + sh + third, y, half - third, 1, pal[0]);
-        if (i % 5 >= 2) r(11 - half + sh + 1, y, Math.max(1, third), 1, pal[2]);
-        if (snow && (i % 5 === 4 || i < 2)) r(11 - half + sh, y, Math.ceil(half * 1.2), 1, i % 2 ? SNOW : SNOW_D);
+      // A tiered fir: four skirts of needles, each wider than the one above, shadowed underneath.
+      r(10, 24, 2, 5, bark); r(11, 24, 1, 5, barkD);
+      const tiers = [[3, 6, 3], [7, 7, 5], [12, 7, 7], [17, 8, 9]];   // top row, height, half-width at the bottom
+      for (let ti = tiers.length - 1; ti >= 0; ti--) {
+        const [top, hgt, wide] = tiers[ti], sh = ti < 2 ? lean : 0;
+        for (let j = 0; j < hgt; j++) {
+          const y = top + j, half = Math.max(1, Math.round(1 + (wide - 1) * (j / (hgt - 1))));
+          const x0 = 11 - half + sh;
+          r(x0, y, half * 2, 1, j === hgt - 1 ? pal[0] : pal[1]);
+          if (j < hgt - 1) { r(11 + sh + Math.ceil(half / 3), y, half - Math.ceil(half / 3), 1, pal[0]); r(x0, y, Math.max(1, Math.floor(half * 0.6)), 1, pal[2]); }
+          if (j === 1 || j === 3) r(x0 + 1, y, 1, 1, pal[3]);
+          if (snow && j < 2) r(x0, y, Math.ceil(half * 1.3), 1, j ? SNOW_D : SNOW);
+        }
       }
+      r(10 + lean, 1, 2, 2, pal[1]); r(10 + lean, 1, 1, 2, pal[2]);
+      if (snow) r(10 + lean, 1, 2, 1, SNOW);
       return;
     }
     if (kind === 'birch') {
-      r(10, 15, 2, 11, bark); r(11, 15, 1, 11, barkD); r(10, 19, 1, 1, '#3b2a1c'); r(11, 23, 1, 1, '#3b2a1c');
-      if (pal) { blob(r, 11, 13, 5, 6, pal[0]); blob(r, 11 + lean, 9, 5, 7, pal[1]); blob(r, 10 + lean, 6, 2, 3, pal[2]); r(13 + lean, 11, 1, 2, pal[2]); }
+      r(10, 17, 2, 12, bark); r(11, 17, 1, 12, barkD); r(10, 20, 1, 1, '#3b2a1c'); r(11, 24, 1, 1, '#3b2a1c'); r(10, 27, 1, 1, '#3b2a1c');
+      if (pal) { clump(r, 11, 15, 5, 5, pal); clump(r, 11 + lean, 9, 5, 6, pal); }
       else {
-        r(10 + lean, 5, 1, 10, bark); r(8 + lean, 8, 2, 1, bark); r(7 + lean, 6, 1, 2, bark); r(11 + lean, 10, 3, 1, bark); r(14 + lean, 8, 1, 2, bark); r(8, 13, 2, 1, bark);
-        r(7 + lean, 5, 2, 1, SNOW); r(10 + lean, 4, 1, 1, SNOW); r(13 + lean, 7, 2, 1, SNOW);
+        r(10 + lean, 6, 1, 11, bark); r(8 + lean, 9, 2, 1, bark); r(7 + lean, 7, 1, 2, bark); r(11 + lean, 11, 3, 1, bark); r(14 + lean, 9, 1, 2, bark);
+        r(7 + lean, 6, 2, 1, SNOW); r(10 + lean, 5, 1, 1, SNOW); r(13 + lean, 8, 2, 1, SNOW);
       }
       return;
     }
-    // Oak, and the taller silver-barked trees of the elf woods.
+    // Oak, and the taller silver-barked trees of the elf woods: a trunk under three or four clumps.
     const top = kind === 'elf' ? -2 : 0;
-    r(10, 18 + top, 3, 8 - top, bark); r(10, 18 + top, 1, 8 - top, barkD);
+    r(9, 19 + top, 4, 10 - top, bark); r(12, 19 + top, 1, 10 - top, barkD); r(8, 27, 1, 2, bark); r(13, 27, 1, 2, barkD);
     if (pal) {
-      blob(r, 11, 13 + top, 8, 6, pal[0]); blob(r, 11 + lean, 10 + top, 7, 6, pal[1]); blob(r, 9 + lean, 8 + top, 4, 3, pal[2]);
-      r(14 + lean, 9 + top, 1, 1, pal[2]); r(6, 14 + top, 2, 1, pal[1]); r(14, 16 + top, 2, 1, pal[1]);
-      if (s === 0 && kind === 'oak') { r(8 + lean, 6, 1, 1, '#ffd6e8'); r(14 + lean, 11, 1, 1, '#ffd6e8'); r(6, 12, 1, 1, '#fff'); }
-      if (kind === 'elf') { r(7, 14, 1, 1, '#fff2a8'); r(15, 11, 1, 1, '#fff2a8'); if (snow) { blob(r, 10 + lean, 5, 4, 1, SNOW); } }
+      clump(r, 6, 15 + top, 5, 5, pal); clump(r, 16, 15 + top, 5, 5, pal);
+      clump(r, 11 + lean, 9 + top, 8, 7, pal); clump(r, 8 + lean, 7 + top, 4, 4, pal);
+      if (s === 0 && kind === 'oak') { r(8 + lean, 6, 1, 1, '#ffd6e8'); r(14 + lean, 11, 1, 1, '#ffd6e8'); r(5, 13, 1, 1, '#fff'); }
+      if (kind === 'elf') { r(6, 15, 1, 1, '#fff2a8'); r(15, 10, 1, 1, '#fff2a8'); r(17, 16, 1, 1, '#fff2a8'); if (snow) blob(r, 10 + lean, 4, 5, 1, SNOW); }
     } else {
-      r(11, 9, 1, 10, bark); r(8 + lean, 12, 3, 1, bark); r(7 + lean, 10, 1, 2, bark); r(12, 13, 4, 1, bark); r(15 + lean, 11, 1, 2, bark);
-      r(10 + lean, 6, 1, 4, bark); r(13 + lean, 8, 1, 2, bark); r(6 + lean, 8, 1, 2, bark);
-      r(6 + lean, 9, 2, 1, SNOW); r(10 + lean, 5, 2, 1, SNOW); r(14 + lean, 10, 2, 1, SNOW); r(12, 12, 3, 1, SNOW);
+      r(11, 10, 1, 10, bark); r(8 + lean, 13, 3, 1, bark); r(7 + lean, 11, 1, 2, bark); r(12, 14, 4, 1, bark); r(15 + lean, 12, 1, 2, bark);
+      r(10 + lean, 7, 1, 4, bark); r(13 + lean, 9, 1, 2, bark); r(6 + lean, 9, 1, 2, bark);
+      r(6 + lean, 10, 2, 1, SNOW); r(10 + lean, 6, 2, 1, SNOW); r(14 + lean, 11, 2, 1, SNOW); r(12, 13, 3, 1, SNOW);
     }
-  });
+  }, TREE_OUT);
 }
 // v picks the kind of tree, h is the tree's own number, t is the time (for swaying).
 export function drawTree(x, y, v, t, h) {
@@ -138,15 +159,31 @@ export function drawTree(x, y, v, t, h) {
   const sway = Math.sin(t * (wind ? 3.4 : 1.2) + h * 6.283 + x * 0.004) + (wind ? 0.45 : 0);
   const lean = sway > 0.62 ? 1 : (sway < -0.62 ? -1 : 0);
   const s = seasonFor(h);
-  put(made('tree' + kind + s + lean, () => paintTree(kind, s, lean)), x, y + 14, 11, 26);
+  put(made('tree' + kind + s + lean, () => paintTree(kind, s, lean)), x, y + 14, 11, 28);
+}
+// A low bush in the fields, some with berries or flowers.
+function paintBush(v, s) {
+  return paint(12, 9, r => {
+    const pal = s === 3 ? ['#5a6a5a', '#7a8a7a', '#c9d4da', SNOW] : (s === 2 ? ['#6a4a1c', '#9a6a2a', '#c8902e', '#e9c060'] : LEAF.oak[1]);
+    clump(r, 4, 5, 3, 3, pal); clump(r, 8, 5, 3, 3, pal); clump(r, 6, 4, 3, 3, pal);
+    if (s < 2 && v === 1) { r(3, 4, 1, 1, '#d8463a'); r(8, 3, 1, 1, '#d8463a'); r(6, 6, 1, 1, '#d8463a'); }
+    if (s < 2 && v === 2) { r(4, 3, 1, 1, '#fff6d8'); r(8, 5, 1, 1, '#fff6d8'); }
+  }, TREE_OUT);
+}
+export function drawBush(x, y, v, h) {
+  const s = seasonFor(h);
+  put(made('bush' + v + s, () => paintBush(v % 3, s)), x, y + 12, 6, 8);
 }
 
+// Boulders: lit on the top left, a dark underside, cracks, and moss on the shady side.
 function paintRock(v, snow) {
+  const R = ['#4f545a', '#6c7178', '#8d9298', '#b4b8bc'], MOSS = '#4f8a3a';
   return paint(18, 14, r => {
-    if (v === 0) { blob(r, 9, 9, 7, 4, ROCK); blob(r, 8, 8, 5, 2, ROCK_L); r(5, 7, 2, 1, '#c9cfd4'); r(11, 11, 4, 1, ROCK_D); if (snow) blob(r, 8, 6, 4, 1, SNOW); }
-    else if (v === 1) { blob(r, 5, 10, 4, 3, ROCK); blob(r, 12, 8, 4, 5, ROCK); blob(r, 11, 6, 2, 2, ROCK_L); r(3, 9, 2, 1, ROCK_L); r(13, 11, 3, 1, ROCK_D); if (snow) { blob(r, 12, 4, 2, 1, SNOW); r(3, 8, 3, 1, SNOW); } }
-    else { blob(r, 9, 7, 5, 6, ROCK); blob(r, 8, 5, 3, 3, ROCK_L); r(10, 10, 3, 1, '#6f9a4a'); r(11, 11, 2, 1, ROCK_D); if (snow) blob(r, 9, 2, 3, 1, SNOW); }
-  });
+    const stone = (cx, cy, rx, ry) => { blob(r, cx, cy + 1, rx, ry, R[0]); blob(r, cx, cy, rx, ry - 1, R[1]); blob(r, cx - 1, cy - 1, Math.ceil(rx * 0.6), Math.ceil(ry * 0.5), R[2]); r(cx - Math.ceil(rx / 2), cy - ry + 1, 2, 1, R[3]); };
+    if (v === 0) { stone(9, 8, 7, 4); r(11, 8, 1, 2, R[0]); r(12, 9, 2, 1, R[0]); r(12, 11, 3, 1, MOSS); if (snow) blob(r, 8, 5, 4, 1, SNOW); }
+    else if (v === 1) { stone(12, 8, 4, 5); stone(5, 10, 4, 3); r(13, 11, 2, 1, MOSS); r(2, 11, 2, 1, MOSS); if (snow) { blob(r, 12, 4, 2, 1, SNOW); r(3, 8, 3, 1, SNOW); } }
+    else { stone(9, 7, 5, 6); r(10, 6, 1, 3, R[0]); r(9, 11, 4, 1, MOSS); r(11, 10, 2, 1, MOSS); if (snow) blob(r, 9, 2, 3, 1, SNOW); }
+  }, [26, 28, 30]);
 }
 export function drawRock(x, y, v, h) {
   const snow = seasonFor(h) === 3;
@@ -154,9 +191,11 @@ export function drawRock(x, y, v, h) {
 }
 
 // ---------------------------------------------------------------- houses, one look for each people
-const ROOFS = [['#d9a94a', '#b98a35'], ['#c0563e', '#9a4030'], ['#7a88a0', '#5f6c84']];
+// Roof tiles: body, shadow, light, ridge. Mostly warm orange, as in the reference, some slate.
+const ROOFS = [['#e07a32', '#bb5a22', '#f4a058', '#7e3416'], ['#cc5530', '#a03e22', '#e8805a', '#6e2a16'], ['#5d6b86', '#48546c', '#8090ac', '#2e3648']];
+const PLASTER = '#efdcb4', PLASTER_D = '#d4bc90', BEAM = '#5a3620', BASE = '#8c8678', BASE_D = '#6a655a';
 // Where the chimney top is on each kind of house (in painted pixels from the house's foot).
-const CHIMNEY = { human: [4, -19], humantall: [5, -21], dwarf: [4, -20], dwarftall: [4, -23] };
+const CHIMNEY = { human: [5, -20], humantall: [5, -22], dwarf: [4, -20], dwarftall: [4, -23] };
 
 function paintHouse(people, v, tall, snow, lit) {
   const win = lit ? LAMP : DARK_WIN;
@@ -183,24 +222,55 @@ function paintHouse(people, v, tall, snow, lit) {
       r(16, 15, 2, 2, FORGE); r(5, 15, 2, 2, win); if (tall) { r(6, 10, 2, 2, win); r(12, 10, 2, 2, FORGE); }
       return;
     }
-    // Human: timber and plaster. Thatched cottages in the villages, tall tiled houses in town.
+    // Human: timber-framed plaster under steep tiled roofs. Long cottages in the villages,
+    // tall gabled houses in town.
     const roof = ROOFS[tall ? 1 + v % 2 : (v % 3 === 2 ? 2 : 0)];
+    const tiles = (x0, y0, w, rows, inset) => {
+      for (let i = 0; i < rows; i++) {
+        const x = x0 + Math.round(inset * (rows - 1 - i) / Math.max(1, rows - 1)), ww = w - 2 * Math.round(inset * (rows - 1 - i) / Math.max(1, rows - 1));
+        const col = snow && i < 3 ? (i === 2 ? SNOW_D : SNOW) : (i === 0 ? roof[3] : (i % 2 ? roof[0] : roof[1]));
+        r(x, y0 + i, ww, 1, col);
+        if (!(snow && i < 3) && i > 0) {
+          for (let tx = x + (i % 2 ? 1 : 3); tx < x + ww - 1; tx += 4) r(tx, y0 + i, 1, 1, roof[1]);
+          r(x, y0 + i, 2, 1, roof[2]);
+        }
+      }
+      r(x0, y0 + rows, w, 1, roof[3]);
+    };
     if (tall) {
-      r(16, 1, 2, 6, STONE_D);
-      r(6, 10, 12, 13, '#eadfc6'); r(16, 10, 2, 13, '#cfc2a4');
-      r(6, 10, 1, 13, WOOD); r(17, 10, 1, 13, WOOD); r(6, 15, 12, 1, WOOD);
-      r(8, 11, 2, 3, win); r(14, 11, 2, 3, win); r(11, 17, 3, 6, '#6b4424'); r(7, 17, 2, 3, win); r(15, 17, 2, 3, win);
-      for (let i = 0; i < 7; i++) r(12 - (3 + i), 3 + i, (3 + i) * 2, 1, snow && i < 3 ? (i === 2 ? SNOW_D : SNOW) : roof[i % 2]);
-      if (snow) r(16, 1, 2, 1, SNOW);
+      // Stone chimney, a front gable with crossed timbers, two floors of windows, a stone footing.
+      r(16, 0, 3, 6, STONE_D); r(16, 0, 1, 6, STONE_L); r(16, 0, 3, 1, snow ? SNOW : STONE);
+      r(4, 10, 16, 12, PLASTER); r(17, 10, 3, 12, PLASTER_D);
+      r(4, 10, 1, 12, BEAM); r(19, 10, 1, 12, BEAM); r(11, 10, 2, 12, BEAM); r(4, 15, 16, 1, BEAM);
+      r(5, 12, 2, 1, BEAM); r(8, 11, 2, 1, BEAM);
+      r(6, 12, 3, 2, win); r(14, 11, 3, 3, win); r(14, 11, 3, 1, BEAM);
+      r(5, 17, 3, 3, win); r(5, 17, 3, 1, BEAM); r(14, 17, 4, 5, '#6b4424'); r(14, 17, 4, 1, BEAM); r(17, 19, 1, 1, '#d9a94a');
+      r(3, 21, 18, 2, BASE); r(3, 22, 18, 1, BASE_D); r(6, 21, 1, 1, BASE_D); r(12, 21, 1, 1, BASE_D);
+      // The roof: a steep gable, its front edge trimmed with a dark barge board.
+      for (let i = 0; i < 9; i++) {
+        const half = 2 + i, y = 1 + i;
+        const col = snow && i < 3 ? SNOW : (i % 2 ? roof[0] : roof[1]);
+        r(12 - half, y, half * 2, 1, col);
+        r(12 - half, y, 1, 1, roof[3]); r(11 + half, y, 1, 1, roof[3]);
+        if (!(snow && i < 3)) { r(13 - half, y, 2, 1, roof[2]); if (i > 1) r(12, y, 1, 1, roof[1]); }
+      }
+      r(1, 10, 22, 1, roof[3]);
+      r(9, 5, 6, 4, PLASTER); r(9, 5, 6, 1, BEAM); r(11, 5, 2, 4, BEAM); r(10, 7, 1, 1, win); r(13, 7, 1, 1, win);
     } else {
-      r(15, 3, 2, 6, STONE_D);
-      r(5, 14, 14, 9, '#eadfc6'); r(17, 14, 2, 9, '#cfc2a4');
-      r(5, 14, 1, 9, WOOD); r(18, 14, 1, 9, WOOD); r(5, 14, 14, 1, WOOD);
-      r(8, 17, 3, 6, '#6b4424'); r(13, 16, 3, 3, win);
-      for (let i = 0; i < 8; i++) r(12 - (5 + i * 0.6 | 0) - 1, 6 + i, ((5 + i * 0.6 | 0) + 1) * 2, 1, snow && i < 3 ? (i === 2 ? SNOW_D : SNOW) : roof[i % 2]);
-      if (snow) r(15, 3, 2, 1, SNOW);
+      // A long cottage: the roof's long side faces us, the gable end is on the left.
+      r(16, 1, 3, 7, STONE_D); r(16, 1, 1, 7, STONE_L); r(16, 1, 3, 1, snow ? SNOW : STONE);
+      tiles(2, 4, 20, 9, 2);
+      r(2, 14, 20, 8, PLASTER); r(19, 14, 3, 8, PLASTER_D);
+      r(2, 14, 1, 8, BEAM); r(21, 14, 1, 8, BEAM); r(2, 14, 20, 1, BEAM); r(8, 14, 1, 8, BEAM); r(15, 14, 1, 8, BEAM);
+      r(3, 16, 1, 1, BEAM); r(4, 17, 1, 1, BEAM); r(5, 18, 1, 1, BEAM);
+      r(10, 16, 4, 6, '#6b4424'); r(10, 16, 4, 1, BEAM); r(13, 19, 1, 1, '#d9a94a');
+      r(4, 16, 3, 3, win); r(4, 16, 3, 1, BEAM); r(17, 16, 3, 3, win); r(17, 16, 3, 1, BEAM);
+      if (!lit) { r(4, 17, 1, 1, '#6a84a8'); r(17, 17, 1, 1, '#6a84a8'); }
+      r(1, 21, 22, 2, BASE); r(1, 22, 22, 1, BASE_D); r(5, 21, 1, 1, BASE_D); r(18, 21, 1, 1, BASE_D);
+      // A flower box under one window and a barrel by the door, so each house looks lived in.
+      if (v !== 1 && !snow) { r(16, 19, 5, 1, WOOD); r(16, 18, 1, 1, '#e05a6a'); r(18, 18, 1, 1, '#f6d65a'); r(20, 18, 1, 1, '#e05a6a'); }
     }
-  });
+  }, [36, 22, 14]);
 }
 // Returns where the chimney top is on screen, or null if this kind of house has none.
 export function drawHouse(x, y, people, v, tall, h, lit) {

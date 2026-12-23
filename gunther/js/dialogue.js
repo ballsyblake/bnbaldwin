@@ -9,6 +9,7 @@ import { game } from './state.js';
 
 const OUT = '#0d0b09', EYE = '#1d1a16';
 const dark = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.78).toString(16).padStart(2, '0')).join('');
+const lit = h => '#' + [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16); return Math.round(v + (255 - v) * 0.28).toString(16).padStart(2, '0'); }).join('');
 const faces = {};
 
 function paintFace(f) {
@@ -25,14 +26,16 @@ function paintFace(f) {
     r(3, 18, 16, 5, cloth); r(15, 18, 4, 5, dark(cloth)); r(9, 16, 4, 2, skinD);
     if (f.trim) { r(9, 18, 4, 2, f.trim); r(3, 18, 16, 1, f.trim); }
     if (f.style === 'long') { r(4, 5, 2, 14, hair); r(16, 5, 2, 14, hair); }
-    r(6, 5, 10, 12, skin); r(14, 5, 2, 12, skinD);
-    r(8, 10, 2, 2, EYE); r(12, 10, 2, 2, EYE);
+    r(3, 18, 16, 1, lit(cloth)); r(3, 22, 16, 1, dark(cloth));
+    r(6, 5, 10, 12, skin); r(14, 5, 2, 12, skinD); r(7, 6, 3, 1, lit(skin));     g.clearRect(6, 16, 1, 1); g.clearRect(15, 16, 1, 1);
+    r(8, 10, 2, 2, EYE); r(12, 10, 2, 2, EYE); r(8, 10, 1, 1, '#f6f1e4'); r(12, 10, 1, 1, '#f6f1e4');
+    r(7, 13, 1, 1, '#e0866a'); r(14, 13, 1, 1, '#e0866a');
     if (f.old) { r(7, 12, 1, 1, skinD); r(14, 12, 1, 1, dark(skinD)); r(8, 8, 2, 1, skinD); r(12, 8, 2, 1, skinD); }
     r(9, 14, 4, 1, f.smile ? '#7a2e22' : dark(skinD)); if (f.smile) { r(8, 13, 1, 1, dark(skinD)); r(13, 13, 1, 1, dark(skinD)); }
     if (f.tusks) { r(8, 13, 1, 2, '#efe8d4'); r(13, 13, 1, 2, '#efe8d4'); }
     if (f.beard) { r(6, 13, 10, 5, hair); r(9, 14, 4, 1, dark(hair)); }
     const s = f.style || 'short';
-    if (s === 'short' || s === 'long' || s === 'bun') { r(6, 3, 10, 3, hair); r(6, 6, 1, 3, hair); r(15, 6, 1, 3, hair); r(5, 4, 1, 3, hair); r(16, 4, 1, 3, hair); }
+    if (s === 'short' || s === 'long' || s === 'bun') { r(6, 3, 10, 3, hair); r(6, 6, 1, 3, hair); r(15, 6, 1, 3, hair); r(5, 4, 1, 3, hair); r(16, 4, 1, 3, hair); r(8, 3, 4, 1, lit(hair)); g.clearRect(6, 3, 1, 1); g.clearRect(15, 3, 1, 1); }
     if (s === 'bun') r(9, 1, 4, 2, hair);
     if (s === 'bald') { r(6, 7, 1, 3, hair); r(15, 7, 1, 3, hair); }
     if (s === 'hood') { r(5, 2, 12, 4, f.hood || cloth); r(4, 4, 2, 14, f.hood || cloth); r(16, 4, 2, 14, dark(f.hood || cloth)); }
@@ -41,12 +44,16 @@ function paintFace(f) {
     if (f.circlet) r(6, 5, 10, 1, f.circlet);
     if (f.patch) { r(12, 9, 3, 3, OUT); r(6, 8, 10, 1, OUT); }
   }
-  // Dark outline, like every other sprite.
+  // A soft outline in a dark shade of whatever it wraps, like every other sprite.
   const d = g.getImageData(0, 0, 22, 24), a = d.data, solid = [];
   for (let i = 0; i < 22 * 24; i++) solid[i] = a[i * 4 + 3] > 0;
   for (let y = 0; y < 24; y++) for (let x = 0; x < 22; x++) {
     const k = y * 22 + x;
-    if (!solid[k] && ((x > 0 && solid[k - 1]) || (x < 21 && solid[k + 1]) || (y > 0 && solid[k - 22]) || (y < 23 && solid[k + 22]))) { a[k * 4] = 13; a[k * 4 + 1] = 11; a[k * 4 + 2] = 9; a[k * 4 + 3] = 255; }
+    if (solid[k]) continue;
+    const n = [x > 0 && k - 1, x < 21 && k + 1, y > 0 && k - 22, y < 23 && k + 22].filter(j => j !== false && solid[j]);
+    if (!n.length) continue;
+    const j = n.reduce((p, q) => (a[p * 4] + a[p * 4 + 1] + a[p * 4 + 2] < a[q * 4] + a[q * 4 + 1] + a[q * 4 + 2] ? p : q));
+    a[k * 4] = a[j * 4] * 0.28 + 8; a[k * 4 + 1] = a[j * 4 + 1] * 0.26 + 6; a[k * 4 + 2] = a[j * 4 + 2] * 0.26 + 6; a[k * 4 + 3] = 255;
   }
   g.putImageData(d, 0, 0);
   return c.toDataURL();
