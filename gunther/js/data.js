@@ -13,7 +13,7 @@ export const MAP_K = WORLD_SCALE / 1.5;
 export const WORLD_W = 3600 * WORLD_SCALE;
 export const WORLD_H = 2400 * WORLD_SCALE;
 
-const FILES = ['rules', 'factions', 'races', 'troops', 'goods', 'places', 'lords', 'skills', 'names', 'story'];
+const FILES = ['rules', 'factions', 'races', 'troops', 'goods', 'places', 'lords', 'skills', 'names', 'story', 'reign'];
 const MOD_STORE = 'gunther-mods';
 
 async function getJson(url) {
@@ -54,6 +54,12 @@ function applyMod(d, mod) {
   if (Array.isArray(mod.lords)) mergeList(d.lords, mod.lords);
   if (mod.roads) d.places.roads = mergePlain(d.places.roads, mod.roads);
   if (mod.orcChiefs) d.names.orcChiefs = mergePlain(d.names.orcChiefs, mod.orcChiefs);
+  // The endgame: councils are matched by id, everything else merges.
+  if (isObj(mod.reign)) {
+    const { councils, ...rest } = mod.reign;
+    merge(d.reign, rest);
+    if (Array.isArray(councils)) mergeList(d.reign.councils, councils);
+  }
   // The story: chapters are changed, removed or added by id; the rest (title, prologue...) merges.
   if (isObj(mod.story)) {
     const { chapters, ...rest } = mod.story;
@@ -93,6 +99,9 @@ function problems(d) {
       for (const t in st.party.troops || {}) if (!T[t]) out.push('story chapter ' + c.id + ' uses unknown troop ' + t);
     }
   }
+  for (const t in d.reign.army) if (!T[t]) out.push('the reign uses unknown troop ' + t);
+  for (const l of d.reign.landings.concat(d.reign.main)) if (!S.some(s => s.id === l.target)) out.push('a landing targets unknown place ' + l.target);
+  if (!F.vessen) out.push('the vessen faction cannot be removed');
   return out;
 }
 
@@ -149,3 +158,5 @@ export const ORC_CHIEFS = data.names.orcChiefs;
 export const LORDS = data.lords;
 export const SKILLS = data.skills;
 export const STORY = data.story;
+export const REIGN = data.reign;                      // the endgame: crown, councils and invasion
+STORY.cast = Object.assign({}, REIGN.cast, STORY.cast);

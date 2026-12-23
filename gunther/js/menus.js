@@ -6,7 +6,7 @@ import { showPanel, hidePanel, panelOpen, onKeyPress, overlay, setScene, rand, r
 import { portrait } from './sprites.js';
 import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, ORC_CHIEFS, SKILLS, RACES, MODS, deviceMods, saveDeviceMods, RULES, MAP_K } from './data.js';
 import {
-  game, save, newGame, hasSave, loadSave, note, site, troopCount, partyLimit, addTroops, removeTroops, strength,
+  game, save, newGame, hasSave, loadSave, slots, currentSlot, useSlot, deleteSlot, exportSlot, importSlot, note, site, troopCount, partyLimit, addTroops, removeTroops, strength,
   playerStrength, playerFit, guntherPower, wages, foodStock, foodPerDay, cargo, cargoLimit, hostile, changeRelation, relationWord,
   buyPrice, sellPrice, nudgePrice, dailyTick, lootFor, campGarrison, troopName, smithCost, craftNeeds,
   skill, trainSkill, lord, lordState, remember, chronicle, prisonerCount, prisonerLimit,
@@ -21,6 +21,7 @@ import { battleScene } from './battle.js';
 import { capture, isHeld, besiegers, WALL_BONUS, townGarrison, originalFaction, peopleOf } from './sieges.js';
 import { heroAge, lordAge, deathChance, heirChoices, succeed, adultHeirs, ageOf } from './dynasty.js';
 import { standing } from './diplomacy.js';
+import { crownHtml, invaderBeaten, ending } from './reign.js';
 import { openHall, openRansom, openCapturedLord, lordBlurb, lordGreeting, skillsTable, prisonersSection, convertPrisoner, contractLine, lordsTable } from './court.js';
 
 // ---------------------------------------------------------------- helpers
@@ -84,17 +85,52 @@ export function openTitle() {
     '<p>Men, elves, dwarves and orcs scheme and fight over the island of Aldmoor, and every village pays the Wall Tithe to keep them safe. Raise a warband, play the realms against each other, and find out where the silver really goes.</p>' +
     (saved ? '<button data-act="continue" class="primary">Continue <span class="hk">Day ' + game.day + '</span></button>' : '') +
     '<button data-act="new"' + (saved ? '' : ' class="primary"') + '>New campaign</button>' +
+    '<button data-act="saves">Saves</button>' +
     '<button data-act="help">How to play</button>' +
     '<button data-act="mods">Mods</button>' +
-    '<div class="chips">' + (saved ? '<span>Last save: Day ' + game.day + ' &middot; near ' + esc(nearestPlace(game.player.x, game.player.y)) + '</span>' : '') + '<span>v0.5 prototype</span>' +
+    '<div class="chips">' + (saved ? '<span>Last save: Day ' + game.day + ' &middot; near ' + esc(nearestPlace(game.player.x, game.player.y)) + '</span>' : '') + '<span>v0.6</span>' +
       (MODS.some(m => m.on && !m.error) ? '<span>' + MODS.filter(m => m.on && !m.error).length + ' mod(s) on</span>' : '') + '</div>',
     {
       // A campaign left during its opening (on day 1, story not yet begun) picks the opening up again.
       continue: () => { loadSave(); populate(); setScene(mapScene); if (!game.story.on && !game.story.done && game.day <= 1) startOpening(); },
-      new: () => { newGame(true); populate(); save(); setScene(mapScene); startOpening(); },
+      // A new campaign takes an empty slot. With none left, the player picks which one to give up.
+      new: () => {
+        const free = [currentSlot()].concat([0, 1, 2]).find(i => !slots()[i]);
+        if (free === undefined) return openSaves('Every slot is in use. Delete one to start a new campaign, or export it first to keep it.');
+        useSlot(free); newGame(true); populate(); save(); setScene(mapScene); startOpening();
+      },
+      saves: () => openSaves(),
       help: () => openHelp(openTitle),
       mods: () => openMods()
     }, 'title');
+}
+
+// Three campaigns side by side. Each can be saved to a file and loaded back, on this device or another.
+function openSaves(msg, asking) {
+  const list = slots();
+  const rows = list.map((d, i) => '<tr><td>' + (d ? '<b>' + esc(d.name) + '</b>' + (i === currentSlot() ? ' <span class="good">current</span>' : '') + '<br><span class="small">Day ' + d.day + ' &middot; ' + Math.round(d.gold).toLocaleString('en-AU') + ' gold' + (d.crowned ? ' &middot; crowned' : '') + '</span>' : '<span class="small">Empty</span>') + '</td><td>' +
+    (!d ? '<label class="filebtn mini"><input type="file" accept=".json,application/json" data-slot="' + i + '" hidden><span>Load from file</span></label>'
+      : asking === i ? '<span class="bad">Delete for good?</span> <button class="mini" data-act="really" data-arg="' + i + '">Delete</button> <button class="mini secondary" data-act="keep">Keep</button>'
+      : '<button class="mini" data-act="play" data-arg="' + i + '">Play</button> <button class="mini secondary" data-act="export" data-arg="' + i + '">Save to file</button> <button class="mini secondary" data-act="del" data-arg="' + i + '">Delete</button>') + '</td></tr>').join('');
+  showPanel('<h2>Saves</h2>' + (msg ? '<p class="msg">' + esc(msg) + '</p>' : '') + '<table>' + rows + '</table>' +
+    '<p class="small">Saves live in this browser. Clearing its data deletes them, so save long campaigns to a file.</p>' +
+    '<button data-act="back" class="secondary">Back</button>', {
+    play: i => { useSlot(+i); if (!loadSave()) return openSaves('That save could not be read.'); populate(); setScene(mapScene); if (!game.story.on && !game.story.done && game.day <= 1) startOpening(); },
+    del: i => openSaves('', +i),
+    keep: () => openSaves(),
+    really: i => { deleteSlot(+i); openSaves('Deleted.'); },
+    export: i => {
+      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([exportSlot(+i)], { type: 'application/json' }));
+      a.href = url; a.download = 'gunther-day-' + list[+i].day + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    },
+    back: () => openTitle()
+  }, true);
+  for (const input of overlay.querySelectorAll('input[data-slot]')) input.addEventListener('change', () => {
+    const f = input.files[0];
+    if (f) f.text().then(t => { try { importSlot(+input.dataset.slot, t); openSaves('Loaded. Press Play to carry on.'); } catch (e) { openSaves(e.message); } });
+  });
 }
 
 // Mods: JSON files that change the game's data (troops, places, lords...). Players can load one
@@ -150,7 +186,7 @@ function openHelp(back) {
     '<p><b>Peoples.</b> Men hold the Vale and the March. The orc clans hold Skullrock and its camps in the north under Warlord Gorrak: tough, hard-hitting and quick to sell their axes. Elves of the Elthir Wood in the south west are fast and deadly with bows but lightly armoured. Dwarves of the Dunmar Holds in the north east are slow, tough and carry crossbows. Volunteers from each place are of its people. None of them use magic.</p>' +
     '<p><b>Trade.</b> Each place makes some goods cheaply and pays well for others. Buy low, carry it across the island, sell high.</p>' +
     '<p><b>Realms.</b> Help a realm and its people warm to you. Attack its lords or caravans and it will turn on you. The five realms (men, elves, dwarves and orcs alike) make war and peace on their own. Realms with a common enemy swear alliances and call each other to arms, an ally may refuse the call, and a faithless ruler may turn on an ally. Nobody is the villain: whoever you fight, someone else will thank you for it. Outlaws of every people rob the roads and are fair game for all. The island carries on without you: check the Chronicle on the Party screen.</p>' +
-    '<p><b>Goal.</b> There is no single enemy. Pick a side, or several in turn, take towns, found a dynasty, and follow the story of the Wall Tithe.</p>' +
+    '<p><b>Goal.</b> Unite the five realms, in your own name or as a sworn vassal whose ruler takes them all. Then you wear the crown, and have one year to ready the island for what is coming over the sea.</p>' +
     '</div><button data-act="back">Back</button>', { back });
 }
 
@@ -181,7 +217,8 @@ export function openSettlement(s, msg) {
   if (letter) html += '<button data-act="letter">Hand over the sealed letter</button>';
   if (quest) html += '<button data-act="deliver"' + ((game.goods[quest.good] || 0) < quest.amount ? ' disabled' : '') + '>Deliver ' + quest.amount + ' ' + GOODS[quest.good].name + ' for the quest</button>';
   if (s.kind === 'town') html += '<button data-act="tavern">Tavern</button><button data-act="smith">Smith</button>';
-  if (s.kind === 'town' && KINGDOMS.includes(s.faction)) html += '<button data-act="hall">Hall of ' + FACTIONS[s.faction].short + '</button>';
+  if (s.kind === 'town' && mine && game.sworn[originalFaction(s)]) html += '<button data-act="hall">Hall of ' + FACTIONS[originalFaction(s)].short + '</button>';
+  else if (s.kind === 'town' && KINGDOMS.includes(s.faction)) html += '<button data-act="hall">Hall of ' + FACTIONS[s.faction].short + '</button>';
   if (mine && s.kind === 'town') html += '<button data-act="garrison">Garrison</button>';
   // Any town you are not sworn to can be attacked, at the cost of war with whoever holds it.
   const canAttack = s.kind === 'town' && !mine && s.faction !== 'player' && !(game.contract && game.contract.faction === s.faction);
@@ -502,7 +539,7 @@ function openCamp(s, msg) {
 export function openEncounter(p, forced) {
   const f = FACTIONS[p.faction];
   const isHostile = enemies(p, { faction: 'player' });
-  const desc = { story: p.desc, outlaws: p.desc, warband: 'Raiders looking for easy prey.', lord: p.lord ? lordBlurb(p.lord) : '', caravan: 'Merchants hauling goods to ' + (p.dest ? site(p.dest).name : 'market') + '.' }[p.kind] || '';
+  const desc = { story: p.desc, invader: p.desc, outlaws: p.desc, warband: 'Raiders looking for easy prey.', lord: p.lord ? lordBlurb(p.lord) : '', caravan: 'Merchants hauling goods to ' + (p.dest ? site(p.dest).name : 'market') + '.' }[p.kind] || '';
   let html = '<h2>' + esc(p.name) + (p.lord ? '\'s host' : '') + '</h2><p>' + (p.lord ? '' : f.name + '. ') + desc + '</p>' + (p.lord ? '<p>' + lordGreeting(p.lord) + '</p>' : '') +
     '<p>' + troopList(p.troops) + '.</p><p>' + compare(strength(p.troops)) + '</p>' + armourNote(p.troops);
   if (p.lord && grudge(p.lord) && !hostile(p.faction, 'player')) html += '<p class="warn">This is a personal grudge. Fighting back will not anger ' + f.short + '.</p>';
@@ -529,7 +566,7 @@ export function openEncounter(p, forced) {
   } else {
     html += '<button data-act="leave">Leave them be</button>';
     if (p.lord) html += '<button data-act="talk" class="secondary">Ask what news they have</button>';
-    html += '<button data-act="attack" class="secondary">Attack them</button>';
+    if (!game.sworn[p.faction]) html += '<button data-act="attack" class="secondary">Attack them</button>';
   }
   showPanel(html, handlers);
 }
@@ -688,6 +725,7 @@ function afterBattle(foe, res) {
     const q = game.quests.find(q => q.party === foe.party.id);
     if (q) completeQuest(q), tiles.push(tile('quest', '+' + q.reward, 'Quest done', 'gold'));
     if (foe.party.story) storyBeaten(foe.party);
+    if (foe.party.kind === 'invader') invaderBeaten(foe.party);
     const wq = foe.party.lord && game.quests.find(q => q.kind === 'war' && q.lord === foe.party.lord);
     if (wq) completeQuest(wq), tiles.push(tile('quest', '+' + wq.reward, 'Quest done', 'gold'));
     // A beaten lord's sword is better than anything a town smith makes: one blade from each lord,
@@ -781,6 +819,8 @@ function openSiege(s, head) {
 // What happens to a town Gunther takes: his lord's if he is sworn to one, otherwise his own.
 function takeTown(s) {
   const old = s.faction, c = game.contract, lines = [];
+  // Taking a town the Dominion held just puts things right.
+  if (old === 'vessen') { capture(s, 'player', 'player', 'Gunther'); game.sites[s.id].garrison = { recruit: 3 }; return ['The Dominion is out of ' + s.name + '.']; }
   const lordOf = c && KINGDOMS.includes(c.faction) && c.faction !== old ? c.faction : null;
   if (lordOf && c.kind === 'vassal') {
     capture(s, lordOf, 'player', 'Gunther');
@@ -907,7 +947,7 @@ let partyTab = 'troops';
 export function openParty(msg, tab) {
   partyShownAt = performance.now();
   if (tab) partyTab = tab;
-  const tabs = ['troops', 'gunther', 'world'].map(t => '<button class="tab' + (partyTab === t ? ' on' : '') + '" data-act="tab" data-arg="' + t + '">' + { troops: 'Roster', gunther: 'Captain', world: 'The island' }[t] + '</button>').join('');
+  const tabs = ['troops', 'gunther', 'world'].concat(game.reign ? 'crown' : []).map(t => '<button class="tab' + (partyTab === t ? ' on' : '') + '" data-act="tab" data-arg="' + t + '">' + { troops: 'Roster', gunther: 'Captain', world: 'Island', crown: 'Crown' }[t] + '</button>').join('');
   let body = '';
   if (partyTab === 'troops') {
     body = rosterHtml() + '<h3>Prisoners</h3>' + prisonersSection();
@@ -920,6 +960,8 @@ export function openParty(msg, tab) {
       '<h3>Service</h3><p>' + contractLine() + '</p>' + familySection() +
       '<h3>Skills</h3>' + skillsTable() +
       '<p class="small">Battles won ' + game.stats.won + ', lost ' + game.stats.lost + '</p>';
+  } else if (partyTab === 'crown' && game.reign) {
+    body = crownHtml();
   } else {
     let realms = '';
     for (const k of KINGDOMS.concat('free')) {
@@ -927,7 +969,7 @@ export function openParty(msg, tab) {
       realms += '<tr><td><span class="dot" style="background:' + FACTIONS[k].colour + '"></span>' + FACTIONS[k].name + (KINGDOMS.includes(k) ? '<br><span class="small">' + standing(k) + '</span>' : '') + '</td><td class="' + (v <= -20 ? 'bad' : v >= 15 ? 'good' : '') + '">' + relationWord(v) + ' (' + v + ')</td></tr>';
     }
     const chron = game.chronicle.slice(-10).reverse().map(c => '<li><span class="small">Day ' + c.day + '</span> ' + esc(c.text) + '</li>').join('');
-    body = '<p>' + (anyWar().length ? '<span class="bad">' + warsText() + '</span>' : warsText()) + '</p><table>' + realms + '</table>' +
+    body = (game.reign ? '' : crownHtml()) + '<p>' + (anyWar().length ? '<span class="bad">' + warsText() + '</span>' : warsText()) + '</p><table>' + realms + '</table>' +
       '<h3>Lords and what they think of you</h3>' + lordsTable() +
       '<h3>Chronicle</h3>' + (chron ? '<ul class="left">' + chron + '</ul>' : '<p>Nothing of note has happened yet.</p>');
   }
@@ -956,6 +998,7 @@ export function openParty(msg, tab) {
     convert: t => { const m = convertPrisoner(t); save(); openParty(m); },
     story: () => openPrologue(() => openParty('', 'gunther')),
     mortal: () => { game.battleDeath = !game.battleDeath; save(); openParty(game.battleDeath ? 'Captains can now die when struck down in battle.' : 'Captains struck down in battle will always recover. Old age still comes for everyone.'); },
+    ending: () => ending(true),
     close: () => hidePanel(),
     title: () => { save(); setScene(titleScene); }
   }, true);

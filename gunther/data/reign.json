@@ -1,0 +1,158 @@
+{
+  "yearDays": 40,
+  "startDefence": 20,
+  "tax": 120,
+  "hostPower": {"landing": 0.8, "main": 1.2, "min": 120, "max": 340},
+  "aid": {"loyal": 25, "loyalMen": 6, "fairMen": 3},
+  "army": {"corsair": 0.35, "tidespear": 0.35, "harpooner": 0.2, "tidebreaker": 0.1},
+  "landings": [
+    {"name": "The Grey Sails", "target": "brightwater", "x": 60, "y": 1150},
+    {"name": "The Salt Banner", "target": "elthir", "x": 300, "y": 2380},
+    {"name": "The Drum Fleet", "target": "redcliff", "x": 3580, "y": 1560}
+  ],
+  "main": {"name": "Tidelord Voss", "target": "fairmeet", "x": 1800, "y": 2390, "desc": "Tidelord Casmir Voss and the household guard of the Dominion. Break this host and the fleet goes home."},
+  "crown": {
+    "own": [
+      "Every town on Aldmoor flies your banner. In Fairmeet the Guildmoot opens the gates and carries out a crown nobody has worn in three hundred years.",
+      {"who": "odo", "text": "It is heavier than it looks, captain. Most of that is the bills."}
+    ],
+    "liege": [
+      "No realm is left to fight. Your liege looks at the empty map for a long time, then at you.",
+      {"who": "liege", "text": "I won this war with your sword. I am too old to pretend otherwise. Take the crown."},
+      {"who": "odo", "text": "It is heavier than it looks. Most of that is the bills."}
+    ],
+    "after": [
+      {"who": "odo", "text": "Odo Finch, keeper of the purse. The rents go to the crown now. You decide how much we take."},
+      {"who": "sella", "text": "Sella Marr, harbour-warden. Before you sit down: something washed up at the river mouth. You should see it."}
+    ]
+  },
+  "kneel": {
+    "vale": {"lines": [{"who": "realm:vale", "text": "The Vale will follow you. I ask one thing. Our sons are farmers. Do not drag them off to war."}], "promise": "No levy in the Vale"},
+    "march": {"lines": [{"who": "realm:march", "text": "You have our swords. Leave us our silver. We bled enough of it for the last tax."}], "promise": "Light taxes for the March"},
+    "elves": {"lines": [{"who": "realm:elves", "text": "The trees of Elthir are older than your crown will ever be. Swear no axe will touch them."}], "promise": "No axe in Elthir"},
+    "dwarves": {"lines": [{"who": "realm:dwarves", "text": "Rule the hills if you like. The deep forges belong to Dunmar. Swear you will not take them."}], "promise": "Dunmar keeps its forges"},
+    "horde": {"lines": [{"who": "realm:horde", "text": "Every king sells the clans when he needs something. Swear you will not."}], "promise": "Never sell out the clans"}
+  },
+  "councils": [
+    {
+      "id": "tax", "day": 1, "title": "What the tide brought",
+      "lines": [
+        "A longship lies on its side in the mud, bigger than any built on Aldmoor. One sailor is still breathing.",
+        {"who": "sailor", "text": "The Vessen Dominion. Forty islands, and they took them all. Yours is next. They wait for the spring wind."},
+        {"who": "sella", "text": "One year, then. We have no ships, no walls on the coast and no army that has ever fought side by side."},
+        {"who": "odo", "text": "And no money. How hard do we tax?"}
+      ],
+      "options": [
+        {"label": "Tax hard", "tax": 260, "all": -8, "breaks": "march", "end": "You taxed every hearth on the island, and they never forgot the collectors."},
+        {"label": "A fair share", "tax": 120, "end": "You took a fair share and showed where it went."},
+        {"label": "Go easy", "tax": 40, "all": 6, "keeps": "march", "end": "You left silver in the villages, and there was something left to save."}
+      ]
+    },
+    {
+      "id": "ships", "day": 6, "title": "Oak",
+      "lines": [
+        {"who": "sella", "text": "Warships need old oak. There is one forest on Aldmoor with trees that size."},
+        {"who": "realm:elves", "text": "Those trees were standing when your people learned to make fire."}
+      ],
+      "options": [
+        {"label": "Fell the Elthir oaks", "defence": 18, "rel": {"elves": -15}, "breaks": "elves", "end": "Stumps stand where the old wood of Elthir was."},
+        {"label": "Buy seasoned timber", "gold": -2500, "defence": 14, "keeps": "elves", "end": "The fleet was built from bought timber. Elthir still stands."},
+        {"label": "Build no fleet", "rel": {"elves": 8}, "keeps": "elves", "end": "No fleet met the enemy at sea. The old wood still stands."}
+      ]
+    },
+    {
+      "id": "levy", "day": 11, "title": "Sons and daughters",
+      "lines": [
+        {"who": "sella", "text": "Ships need crews. Walls need spears. The Vale has more young people than the rest of the island together."},
+        {"who": "realm:vale", "text": "It also has the harvest. Take them now, and who brings it in?"}
+      ],
+      "options": [
+        {"label": "Conscript the Vale", "defence": 16, "rel": {"vale": -15}, "breaks": "vale", "end": "The Vale's harvest rotted while its children drilled."},
+        {"label": "Pay volunteers", "gold": -2000, "defence": 12, "keeps": "vale", "end": "Those who stood on the walls had chosen to."},
+        {"label": "Leave them to the harvest", "rel": {"vale": 8}, "keeps": "vale", "end": "The Vale brought its harvest in, and its walls were thin."}
+      ]
+    },
+    {
+      "id": "envoy", "day": 17, "title": "The envoy",
+      "lines": [
+        "A single ship comes in under a white flag.",
+        {"who": "envoy2", "text": "The Tidelord is reasonable. Give us Skullrock and the north, and half our fleet will have no reason to sail."},
+        {"who": "realm:horde", "text": "So. Now we see what an oath is worth in the south."}
+      ],
+      "options": [
+        {"label": "Give them the north", "foe": 0.8, "cede": "skullrock", "all": -6, "breaks": "horde", "end": "You sold the clans for a smaller war. The island knows what your word costs."},
+        {"label": "Send the envoy home", "all": 5, "keeps": "horde", "end": "You did not trade away a single village."},
+        {"label": "Pay him to dither", "gold": -2000, "delay": 6, "keeps": "horde", "end": "You bought six more days with a bribe and a straight face."}
+      ]
+    },
+    {
+      "id": "forges", "day": 23, "title": "The deep forges",
+      "lines": [
+        {"who": "sella", "text": "Half our spears are farm tools. Dunmar could arm us all in a month, if it worked for us and not for profit."},
+        {"who": "realm:dwarves", "text": "Dunmar works for Dunmar. Pay the price or make your own."}
+      ],
+      "options": [
+        {"label": "Seize the forges", "defence": 16, "rel": {"dwarves": -15}, "breaks": "dwarves", "end": "Crown soldiers stood guard in the deep forges of Dunmar."},
+        {"label": "Pay Dunmar's price", "gold": -2500, "defence": 14, "keeps": "dwarves", "end": "Dunmar was paid in full, and its steel held."},
+        {"label": "Make do", "rel": {"dwarves": 5}, "keeps": "dwarves", "end": "Many met the landing with pitchforks."}
+      ]
+    },
+    {
+      "id": "grain", "day": 29, "title": "The hungry month",
+      "lines": [
+        {"who": "odo", "text": "The stores will feed the army or the villages until spring. Not both."},
+        {"who": "carter", "text": "My sister's children are eating bark, your grace. I thought somebody should say it in this room."}
+      ],
+      "options": [
+        {"label": "Feed the army", "defence": 14, "all": -12, "end": "The army ate that winter. The villages buried their old and their young."},
+        {"label": "Feed the villages", "defence": -5, "all": 12, "end": "Nobody on Aldmoor starved that winter."},
+        {"label": "Buy grain for both", "gold": -3000, "defence": 8, "all": 6, "end": "You emptied the purse, and everyone ate."}
+      ]
+    },
+    {
+      "id": "plan", "day": 35, "title": "Where we stand",
+      "lines": [
+        {"who": "sella", "text": "Sails past the outer rocks. We have days. Where do we fight them?"}
+      ],
+      "options": [
+        {"label": "On the beaches", "flag": "beach", "end": "You met them on the sand."},
+        {"label": "Behind the walls", "flag": "walls", "end": "You let them break on the walls."},
+        {"label": "Burn the coast", "foe": 0.8, "burn": ["thornby", "aelwen-glade", "lindmere", "kettlewick", "coldforge"], "all": -10, "end": "You burned five of your own villages so the enemy would find nothing to eat."}
+      ]
+    }
+  ],
+  "flags": {"beach": "Landings 20% weaker", "walls": "Garrisons 60% stronger"},
+  "land": [
+    "At first light the horizon is all sails.",
+    {"who": "sella", "text": "Three landings: Brightwater, Elthir and Redcliff. They mean to storm the towns before we can gather. Beat them outside the walls."}
+  ],
+  "mainLand": [
+    {"who": "sella", "text": "The last of the fleet is in. The Tidelord himself, marching on Fairmeet. If he falls, the rest have no reason to stay."}
+  ],
+  "win": [
+    "The Tidelord's drums stop.",
+    {"who": "voss", "text": "Forty islands. Not one of them stood together."},
+    {"who": "gunther", "text": "Go home and tell them it can be done."},
+    "By nightfall the sails are small on the horizon."
+  ],
+  "lose": [
+    "The last town strikes your banner. Grey sails fill every harbour on Aldmoor.",
+    {"who": "sella", "text": "There are people in the hills who will still follow you. It is not over until you say so."}
+  ],
+  "verdicts": {
+    "just": "the Just", "steady": "the Steadfast", "iron": "the Iron", "broken": "the Oathbreaker"
+  },
+  "verdictText": {
+    "just": "You kept your word and kept the island. Children are named after you.",
+    "steady": "You made hard choices and Aldmoor is still here to argue about them.",
+    "iron": "Aldmoor is free. Nobody sings about how.",
+    "broken": "You saved the island and broke your word to do it. Both are remembered."
+  },
+  "cast": {
+    "odo": {"name": "Odo Finch", "face": {"style": "bald", "hair": "#8a8f96", "cloth": "#3f5a4a", "trim": "#f2c14e", "old": true}},
+    "sella": {"name": "Sella Marr", "face": {"style": "bun", "hair": "#2a1f18", "skin": "#b67f55", "cloth": "#35506a", "trim": "#c3c9d1"}},
+    "sailor": {"name": "Shipwrecked sailor", "face": {"style": "long", "hair": "#5e4a3a", "cloth": "#5b5470", "beard": true}},
+    "envoy2": {"name": "The Dominion's envoy", "face": {"style": "cap", "hood": "#6c4a8a", "hair": "#d8dce6", "cloth": "#6c4a8a", "trim": "#d8dce6", "smile": true}},
+    "voss": {"name": "Tidelord Voss", "face": {"style": "helm", "hair": "#3b2a1c", "cloth": "#6c4a8a", "trim": "#d8dce6", "beard": true, "old": true}}
+  }
+}
