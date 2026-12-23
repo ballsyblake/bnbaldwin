@@ -7,9 +7,13 @@ import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, LORDS, SKILLS, RACES, Y
 import { applyLords, newLordState, newHero, dynastyTick } from './dynasty.js';
 import { newStory } from './story.js';
 import { ensureDiplomacy, diplomacyTick, atWar } from './diplomacy.js';
-import { applyOwners, townGarrison, siegeTick, holdingsRent, garrisonWages, heldSites, peopleOf, originalFaction } from './sieges.js';
+import { applyOwners, townGarrison, siegeTick, holdingsRent, garrisonWages, heldSites, peopleOf, originalFaction, realmFalls } from './sieges.js';
 
-const SAVE_KEY = 'gunther-save-v2';
+// Three campaigns can be kept at once. The first slot keeps the key older versions used.
+const SLOT_KEYS = ['gunther-save-v2', 'gunther-save-v2-b', 'gunther-save-v2-c'];
+const SLOT_KEY = 'gunther-slot';
+let slot = 0;
+try { slot = Math.min(SLOT_KEYS.length - 1, Math.max(0, parseInt(localStorage.getItem(SLOT_KEY), 10) || 0)); } catch (e) { /* storage blocked */ }
 const OLD_SAVE_KEY = 'gunther-save-v1';
 
 export const game = {};
@@ -57,16 +61,42 @@ export function campGarrison(s) {
   return null;
 }
 
+let warned = false;
 export function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch (e) { /* private mode: play without saving */ }
+  try { localStorage.setItem(SLOT_KEYS[slot], JSON.stringify(game)); warned = false; }
+  catch (e) { if (!warned) { warned = true; note('This browser is not saving your game. Export it from the Saves screen.', '#ff6a5a'); } }
 }
-export function hasSave() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return !!(d && d.version === 2); } catch (e) { return false; }
+function readSlot(i) {
+  try { const d = JSON.parse(localStorage.getItem(SLOT_KEYS[i])); return d && d.version === 2 ? d : null; } catch (e) { return null; }
+}
+export function hasSave() { return !!readSlot(slot); }
+export function currentSlot() { return slot; }
+export function useSlot(i) { slot = i; try { localStorage.setItem(SLOT_KEY, String(i)); } catch (e) { /* storage blocked */ } }
+// What is in each slot, for the Saves screen: null if empty.
+export function slots() {
+  return SLOT_KEYS.map((k, i) => {
+    const d = readSlot(i);
+    return d && { name: (d.hero && d.hero.name) || 'Gunther', day: d.day, gold: d.gold, renown: d.renown, crowned: !!d.reign };
+  });
+}
+export function deleteSlot(i) { try { localStorage.removeItem(SLOT_KEYS[i]); } catch (e) { /* storage blocked */ } }
+export function exportSlot(i) { const d = readSlot(i); return d && JSON.stringify({ game: 'gunther', save: d }); }
+// Puts an exported save into slot i. Throws with a readable message if the file is no good.
+export function importSlot(i, textIn) {
+  let d;
+  try { d = JSON.parse(textIn); } catch (e) { throw new Error('That file is not a Gunther save.'); }
+  d = d && d.game === 'gunther' ? d.save : null;
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (!d || d.version !== 2 || typeof d.day !== 'number' || typeof d.gold !== 'number' || !obj(d.player) || !obj(d.troops) || !obj(d.sites) || !obj(d.relations) || !obj(d.goods) || !Array.isArray(d.parties) || !Array.isArray(d.quests))
+    throw new Error('That file is not a Gunther save.');
+  // Names from a save end up in menus as HTML, and the file may have come from anyone.
+  const clean = v => typeof v === 'string' ? v.replace(/[<>"&]/g, '') : Array.isArray(v) ? v.map(clean) : obj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [clean(k), clean(x)])) : v;
+  try { localStorage.setItem(SLOT_KEYS[i], JSON.stringify(clean(d))); } catch (e) { throw new Error('This browser would not store the save.'); }
 }
 export function loadSave() {
   try {
-    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (d && d.version === 2) { for (const k in game) delete game[k]; Object.assign(game, d); ensureFields(); return true; }
+    const d = readSlot(slot);
+    if (d) { for (const k in game) delete game[k]; Object.assign(game, d); ensureFields(); return true; }
   } catch (e) { /* ignore */ }
   return false;
 }
@@ -92,6 +122,10 @@ function ensureFields() {
   if (game.contract === undefined) game.contract = null;
   for (const k of KINGDOMS) if (!(k in game.relations)) game.relations[k] = 0;
   for (const s of SETTLEMENTS) if (!game.sites[s.id]) game.sites[s.id] = newSite(s);
+  // Realms that have fallen, those that swore to Gunther, and his reign once he is crowned (reign.js).
+  if (!game.fallen) game.fallen = {};
+  if (!game.sworn) game.sworn = {};
+  if (game.reign === undefined) game.reign = null;
   // War, peace and alliances between each pair of realms.
   ensureDiplomacy();
   // Saves from before the orc clans became a realm: their camps were raider nests that could be
@@ -107,6 +141,9 @@ function ensureFields() {
     }
     delete game.hordeBroken;
   }
+  // Older saves let a realm without a single town carry on.
+  const holds = k => SETTLEMENTS.some(s => s.kind === 'town' && ((game.sites[s.id].owner) || originalFaction(s)) === k);
+  const landless = KINGDOMS.filter(k => !game.fallen[k] && !holds(k));
   if (!game.lords) game.lords = {};
   for (const l of LORDS) {
     if (!game.lords[l.id]) game.lords[l.id] = newLordState(l);
@@ -125,6 +162,7 @@ function ensureFields() {
   for (const s of SETTLEMENTS) if (s.kind === 'town' && !game.sites[s.id].garrison) game.sites[s.id].garrison = townGarrison(game.sites[s.id].owner || originalFaction(s));
   if (game.contract && game.contract.fief) { game.sites[game.contract.fief].holder = 'player'; delete game.contract.fief; }
   applyOwners();
+  for (const k of landless) { const seat = SETTLEMENTS.find(s => s.kind === 'town' && originalFaction(s) === k); realmFalls(k, seat ? seat.faction : 'free', seat && game.sites[seat.id].holder); }
 }
 
 // ---------------------------------------------------------------- chronicle
@@ -243,8 +281,12 @@ export function raceOfSite(s) { return peopleOf(s); }
 export function recruitType(s) { return RACES[raceOfSite(s)].recruit; }
 
 export function hostile(a, b) {
+  // A realm that swore to Gunther has the friends and enemies he has.
+  if (game.sworn[a]) a = 'player';
+  if (game.sworn[b]) b = 'player';
   if (a === b) return false;
   if (a === 'outlaws' || b === 'outlaws') return true;
+  if (a === 'vessen' || b === 'vessen') return a !== 'compact' && b !== 'compact';
   // The Ashen Compact works in secret: only Gunther crosses swords with it.
   if (a === 'compact' || b === 'compact') return a === 'player' || b === 'player';
   if (a === 'player' || b === 'player') {
@@ -262,6 +304,7 @@ export function changeRelation(f, d) {
   const before = game.relations[f];
   game.relations[f] = clamp(before + d, -100, 100);
   note('Relation with ' + FACTIONS[f].short + (d > 0 ? ' improved' : ' worsened') + ' (' + (d > 0 ? '+' : '') + d + ')', d > 0 ? '#9fd99a' : '#ff9a8a');
+  if (game.sworn[f]) return;       // a sworn realm grumbles, but does not go to war
   if (before > -20 && game.relations[f] <= -20) note(FACTIONS[f].name + ' now treats you as an enemy!', '#ff6a5a');
   if (before <= -20 && game.relations[f] > -20) note(FACTIONS[f].name + ' no longer counts you an enemy.', '#9fd99a');
 }

@@ -4,7 +4,7 @@
 // the cast in data/story.json can be changed or added to without drawing anything.
 
 import { showPanel, onKeyPress, panelOpen, esc } from './core.js';
-import { STORY } from './data.js';
+import { STORY, FACTIONS, raceOf } from './data.js';
 import { game } from './state.js';
 
 const OUT = '#0d0b09', EYE = '#1d1a16';
@@ -54,6 +54,14 @@ function paintFace(f) {
 
 // Who is speaking: their name and portrait. The captain's name is whoever leads the warband now.
 export function speaker(id) {
+  // "realm:vale" is whoever rules that realm now; "liege" is the ruler Gunther serves.
+  if (id === 'liege' && game.contract) id = 'realm:' + game.contract.faction;
+  if (id.startsWith('realm:')) {
+    const k = id.slice(6), f = FACTIONS[k];
+    if (!f) return null;
+    const look = { elf: { hair: '#e8cf7e', style: 'long', skin: '#f2d3b3' }, dwarf: { hair: '#b0552a', beard: true, skin: '#e2a274' }, orc: { hair: '#1f1a14', tusks: true, skin: '#7da044' } }[raceOf(k)] || { hair: '#6a3e22' };
+    return { name: f.ruler || f.name, right: false, face: faces[id] || (faces[id] = paintFace(Object.assign({ cloth: f.colour, trim: '#f2c14e', circlet: '#f2c14e' }, look))) };
+  }
   const c = (STORY.cast || {})[id];
   if (!c) return null;
   return { name: id === 'gunther' ? game.hero.first : c.name, right: !!c.right, face: faces[id] || (faces[id] = paintFace(c.face || {})) };
