@@ -18,6 +18,9 @@ const ART = {
   train: ['.....n.....', '....nnn....', '...nnnnn...', '..nnnnnnn..', '.nnnnnnnnn.', '....nnN....', '....nnN....', '....nnN....', '....nnN....'],
   quest: ['WwwwwwwwwW.', '.wwwwwwwww.', '.wBBBBBBww.', '.wwwwwwwww.', '.wBBBBBwww.', '.wwwwwwwww.', '.wBBBBBBww.', '.wwwwwwwww.', 'WwwwwwwwwW.'],
   blade: ['.........ss', '........sss', '.......sss.', '......sss..', '.....sss...', '.b..sss....', '.bbsss.....', '..bbs......', '.bbbb......', 'bb..bb.....'],
+  shield: ['sssssssssss', 'spppppppppS', 'spprrrrrrrS', 'sprrrrrrrRS', 'sprrrrrrrRS', 'sprrrrrrrRS', '.srrrrrrRS.', '..srrrrRS..', '...srrRS...', '....sSS....'],
+  crown: ['g....g....g', 'gg..ggg..gG', 'ggg.ggg.ggG', 'ggggggggggG', 'gyggggggggG', 'ggrgggrggrG', 'ggggggggggG', 'GGGGGGGGGGG'],
+  days: ['.WWWWWWWWW.', '.rrrrrrrrr.', '.rrrrrrrrr.', '.wwwwwwwww.', '.wkwkwkwkw.', '.wwwwwwwww.', '.wkwkwkwww.', '.wwwwwwwww.'],
   morale: ['B..........', 'Bnnnnnnn...', 'BnnnnnnnnN.', 'BnnnnnnnNN.', 'BnnnnnnNN..', 'B..........', 'B..........', 'B..........', 'B..........']
 };
 const urls = {};

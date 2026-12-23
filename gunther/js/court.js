@@ -8,7 +8,7 @@ import {
   chronicle, prisonerCount, prisonerLimit, ransomPrice, lordRansom, contractPay, fiefRent, skill, skillProgress, troopName
 } from './state.js';
 import { lordAge, canMarry, marry } from './dynasty.js';
-import { heldSites, isHeld, applyOwners } from './sieges.js';
+import { heldSites, isHeld, applyOwners, originalFaction } from './sieges.js';
 
 const TRAIT_WORDS = { bold: 'bold', cautious: 'cautious', honourable: 'honourable', cruel: 'cruel', greedy: 'greedy' };
 
@@ -32,7 +32,8 @@ export function lordGreeting(id) {
 
 // ---------------------------------------------------------------- the hall (contracts)
 export function openHall(s, back) {
-  const k = s.faction, f = FACTIONS[k];
+  // In a town of Gunther's own, the hall is that of the realm that swore to him.
+  const k = game.sworn[originalFaction(s)] ? originalFaction(s) : s.faction, f = FACTIONS[k];
   const ruler = LORDS.find(l => l.faction === k && l.ruler);
   const rel = game.relations[k];
   const c = game.contract;
@@ -40,7 +41,9 @@ export function openHall(s, back) {
   const avgOpinion = lords.reduce((t, l) => t + lordState(l.id).opinion, 0) / lords.length;
   let body = '<h2>' + s.name + ' hall</h2><p>' + f.name + ', ruled by ' + ruler.name + '. Your standing: ' + relationWord(rel) + ' (' + rel + ').</p>';
   const handlers = { back };
-  if (!c) {
+  if (game.sworn[k]) {
+    body += '<p class="good">Sworn to you.</p>';
+  } else if (!c) {
     const ok = game.renown >= 15 && rel >= 0;
     body += '<p>' + ruler.name + '\'s steward is hiring swords. A mercenary is paid every day and fights the kingdom\'s enemies.</p>' +
       (ok ? '' : '<p class="warn">Come back with more renown (15) and a good name here.</p>') +
