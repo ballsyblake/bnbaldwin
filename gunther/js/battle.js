@@ -8,7 +8,8 @@ import { drawUnit, swings } from './sprites.js';
 import { drawTree, drawRock, drawHouse, drawTent, drawCampfire, drawWeather, season, seasonBlend } from './scenery.js';
 import { TROOPS, FACTIONS } from './data.js';
 import { PAL } from './terrain.js';
-import { game, playerFit, skill, trainSkill, strength } from './state.js';
+import { sfx, music, listen } from './audio.js';
+import { game, playerFit, skill, trainSkill, strength, hardness } from './state.js';
 
 // The camera is pulled back like the map's (ZOOM), a little less on upright phones where the screen
 // is narrow and the sword needs to be read. Z is set when a battle starts.
@@ -154,6 +155,8 @@ export const battleScene = {
     this.tut = null; this.tutBlocks = 0; this.tutShield = false;
     if (opts.tutorial) tutorialStart(this);
     this.cam = this.camTarget();
+    if (!opts.tutorial) sfx('horn');
+    music('battle');
     this.hud();
   },
   camTarget() { const H = this.hero, w = view.W / Z, h = view.H / Z; return { x: clamp(H.x - w / 2, 0, F.W - w), y: clamp(H.y - 26 - h / 2, 0, F.H - h) }; },
@@ -270,6 +273,7 @@ export const battleScene = {
   setOrder(o) {
     const groups = this.group === 'all' ? ['foot', 'bows'] : [this.group];
     for (const g of groups) this.orders[g] = o;
+    sfx('order');
     const b = this.bounds();
     for (const u of this.units) if (u.side === 0 && !u.isHero && groups.includes(groupOf(u))) {
       // Fall back: pull back to your own edge of the field and hold there.
@@ -330,6 +334,8 @@ export const battleScene = {
   },
   hurt(u, amount, source) {
     if (u.dead) return;
+    if (u.side === 0) amount *= u.isHero ? hardness().hurt : hardness().foe;
+    sfx(u.isHero ? 'hurt' : 'hit', u.isHero ? null : u);
     if (u.isHero) amount *= HERO_HURT * (1 - Math.min(0.45, (game.armourLevel - 1) * 0.07));
     u.hp -= amount;
     u.flash = 0.12;
@@ -338,6 +344,7 @@ export const battleScene = {
     if (u.hp <= 0 && u.side === 1 && this.tutShield) { u.hp = 1; u.stun = 0; if (Math.random() < 0.3) this.float(u.x, u.y - 70, 'Block him first!', '#f2c14e'); }
     if (u.hp <= 0) {
       u.dead = true; u.deadT = 0; u.anim = 'dead';
+      sfx('die', u);
       if (u.isHero) { this.hud(); return; }
       const side = u.side;
       // Your men often survive their wounds; orcs and enemies who fall are counted as killed.
@@ -348,10 +355,12 @@ export const battleScene = {
     }
   },
   shoot(from, angle, dmg, kind, side, speed) {
+    sfx(kind === 'arrow' ? 'bow' : kind === 'bolt' ? 'bolt' : 'throw', from);
     this.shots.push({ x: from.x + Math.cos(angle) * 20, y: from.y - 26 + Math.sin(angle) * 20, a: angle, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, dmg, kind, side, life: 1.3, hero: from.isHero });
   },
   update(dt) {
     this.time += dt;
+    listen(this.hero.x, this.hero.y, view.portrait ? 700 : 900);
     const b = this.bounds();
     const H = this.hero;
     // ---- Gunther
@@ -404,6 +413,7 @@ export const battleScene = {
     const enemyAlive = this.alive(1).length + this.reserve[1].length;
     if (!this.routing && !this.over && this.opts.kind !== 'stronghold' && enemyAlive <= Math.max(1, Math.floor(this.start[1] * 0.25)) && this.start[1] >= 4) {
       this.routing = true;
+      sfx('rout');
       this.reserve[1].forEach(t => { this.fled[1][t] = (this.fled[1][t] || 0) + 1; });
       this.reserve[1] = [];
       for (const u of this.units) if (u.side === 1 && !u.dead) u.fleeing = true;
@@ -445,7 +455,7 @@ export const battleScene = {
           u.struck = true;
           const dmg = def.dmg * rand(0.8, 1.2) * (u.dmgScale || 1);
           if (T.isHero) this.strikeHero(u, dmg);
-          else if (Math.random() < (T.def.guard || 0) * 0.3) { if (Math.random() < 0.3) this.effects.push({ x: (u.x + T.x) / 2, y: (u.y + T.y) / 2 - 26, t: 0, kind: 'block' }); }
+          else if (Math.random() < (T.def.guard || 0) * 0.3) { sfx('clang', T); if (Math.random() < 0.3) this.effects.push({ x: (u.x + T.x) / 2, y: (u.y + T.y) / 2 - 26, t: 0, kind: 'block' }); }
           else this.hurt(T, dmg * (1 - (T.def && T.def.block || 0) * 0.15) * (1 - (T.def && T.def.armour || 0) * 0.2), 'melee');
         }
         continue;
@@ -532,6 +542,7 @@ export const battleScene = {
         // A shield catches arrows that come at its bearer from the front.
         if (u.def && u.def.shield && this.facesShot(u, s) && Math.random() < u.def.shield) {
           this.effects.push({ x: u.x, y: u.y - 26, t: 0, kind: 'block' });
+          sfx('thunk', u);
           if (s.hero) this.armourHint(u, 'Shield');
           break;
         }
@@ -572,7 +583,7 @@ export const battleScene = {
       if (!s.released) {
         s.charge = Math.min(1, s.t / 0.65);
         if (pointer.rdown && !pointer.touch) { H.swing = null; return; }          // right click cancels: a feint
-        if (!pointer.down || s.t > 1.5) { s.released = true; s.rt = 0; }
+        if (!pointer.down || s.t > 1.5) { s.released = true; s.rt = 0; sfx('swing'); }
       } else {
         s.rt += dt;
         if (!s.hit && s.rt >= 0.08 && s.t >= minWind + 0.08) { s.hit = true; this.resolveSwing(s); }
@@ -587,6 +598,7 @@ export const battleScene = {
       const dir = Math.abs(dx) < 34 || dy < -Math.abs(dx) ? 'over' : dx < 0 ? 'left' : 'right';
       H.stance = dir;
       H.swing = { dir, t: 0, charge: 0.45, released: true, rt: 0 };
+      sfx('swing');
     } else if (pointer.down) H.swing = { dir: H.stance, t: 0, charge: 0, released: false };
   },
   resolveSwing(s) {
@@ -599,6 +611,7 @@ export const battleScene = {
       if (u.guarding && u.guard === s.dir && !busy) {
         this.effects.push({ x: (H.x + u.x) / 2, y: (H.y + u.y) / 2 - 30, t: 0, kind: 'block' });
         this.float(u.x, u.y - 70, 'Blocked', '#c9bb9c');
+        sfx('clang');
         H.stagger = 0.45;
         trainSkill('blade', 0.5);
         return;
@@ -629,7 +642,7 @@ export const battleScene = {
       return;
     }
     const full = this.drawTime();
-    if (pointer.down || keys[' ']) { this.drawT += dt; H.drawing = true; return; }
+    if (pointer.down || keys[' ']) { if (!H.drawing) sfx('draw'); this.drawT += dt; H.drawing = true; return; }
     if (!H.drawing) return;
     H.drawing = false;
     if (this.drawT > 0.1) {
@@ -691,11 +704,13 @@ export const battleScene = {
         u.stun = 0.9;
         this.effects.push({ x: (u.x + H.x) / 2, y: (u.y + H.y) / 2 - 30, t: 0, kind: 'parry' });
         this.float(H.x, H.y - 76, 'Parry!', '#f2c14e');
+        sfx('parry');
         this.tutBlocks++;
         trainSkill('blade', 2);
       } else {
         this.effects.push({ x: (u.x + H.x) / 2, y: (u.y + H.y) / 2 - 30, t: 0, kind: 'block' });
         this.float(H.x, H.y - 76, 'Blocked', '#c9bb9c');
+        sfx('clang');
         this.tutBlocks++;
         trainSkill('blade', 0.5);
       }
@@ -753,6 +768,8 @@ export const battleScene = {
   finish(won) {
     if (this.over) return;
     this.over = true;
+    music('');
+    sfx(won ? 'victory' : 'defeat');
     this.banner = { msg: won ? 'Victory!' : 'Defeat', t: 0 };
     setHud('');
     let remaining = this.remainingEnemy;

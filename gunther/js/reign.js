@@ -9,12 +9,13 @@
 
 import { showPanel, hidePanel, clamp, esc, setScene } from './core.js';
 import { REIGN, KINGDOMS, FACTIONS, RACES, SETTLEMENTS, TROOPS, LORDS, WORLD_SCALE, raceOf } from './data.js';
-import { game, note, chronicle, site, addTroops, save, playerStrength, lordState, strength } from './state.js';
+import { game, note, chronicle, site, addTroops, save, playerStrength, lordState, strength, hardness } from './state.js';
 import { talk } from './dialogue.js';
 import { tile, stat, icon } from './icons.js';
-import { spawnParty, mapScene } from './world.js';
+import { spawnParty, mapScene, mapMusic } from './world.js';
 import { applyOwners, isHeld, originalFaction, boundVillages, townGarrison, realmFalls } from './sieges.js';
 import { titleScene } from './menus.js';
+import { sfx, music } from './audio.js';
 
 const TOWNS = SETTLEMENTS.filter(s => s.kind === 'town');
 const seatOf = k => TOWNS.find(s => originalFaction(s) === k);
@@ -95,6 +96,7 @@ function swear(k, promise) {
 
 function crown(how) {
   const C = REIGN.crown;
+  music('crown');
   const oaths = KINGDOMS.filter(k => !game.sworn[k]);
   const next = () => {
     const k = oaths.shift();
@@ -163,8 +165,10 @@ function apply(c, i) {
   if (o.keeps && promised(o.keeps) && !r.kept.includes(o.keeps)) { r.kept.push(o.keeps); rel(o.keeps, 10); }
   for (const id of o.burn || []) if (game.sites[id]) { game.sites[id].raided = 20; game.sites[id].recruits = 0; }
   if (o.cede) cede(site(o.cede));
+  if (o.gold) sfx('coin');
   r.picks[c.id] = i;
   r.council++;
+  mapMusic();
   chronicle('Council: ' + o.label.toLowerCase() + '.');
   save();
   hidePanel();
@@ -182,7 +186,7 @@ function cede(s) {
 // ---------------------------------------------------------------- the invasion
 function host(share, extra) {
   const r = game.reign, H = REIGN.hostPower;
-  const power = clamp(r.might * share, H.min, H.max) * (1.3 - r.defence * 0.005) * r.foe * (extra || 1);
+  const power = clamp(r.might * share, H.min, H.max) * (1.3 - r.defence * 0.005) * r.foe * hardness().host * (extra || 1);
   const troops = {};
   for (const t in REIGN.army) { const n = Math.round(power * REIGN.army[t] / TROOPS[t].power); if (n) troops[t] = n; }
   return troops;
@@ -199,8 +203,10 @@ function aidFrom(k) {
 }
 function landing() {
   const r = game.reign;
+  sfx('drums');
   talk('The fleet', REIGN.land, { label: 'To arms', done: () => {
     r.phase = 'war'; r.warDay = game.day;
+    music('dread');
     r.might = playerStrength();
     for (const L of REIGN.landings) land(L, host(REIGN.hostPower.landing, r.flags.beach ? 0.8 : 1));
     // Every walled town gets the garrison the year's work paid for.
@@ -223,6 +229,7 @@ function landing() {
 function mainLanding() {
   const r = game.reign;
   r.mainLanded = true;
+  sfx('drums');
   land(REIGN.main, host(REIGN.hostPower.main), true);
   chronicle(REIGN.main.name + ' came ashore.');
   save();
@@ -261,6 +268,7 @@ export function ending(won) {
   const r = game.reign, v = verdict();
   const said = REIGN.councils.filter(c => r.picks[c.id] !== undefined).map(c => '<li>' + esc(c.options[r.picks[c.id]].end) + '</li>').join('');
   const name = crownTitle() + ' ' + esc(game.hero.first);
+  music(won ? 'crown' : 'dread');
   showPanel('<div class="eyebrow">' + (won ? 'Aldmoor stands' : 'Aldmoor has fallen') + '</div><h1 class="end">' + name + (won ? ' ' + REIGN.verdicts[v] : '') + '</h1>' +
     '<p>' + (won ? REIGN.verdictText[v] : 'The Dominion counts forty-one islands now.') + '</p>' +
     '<div class="resgrid">' + tile('days', r.endDay || game.day, 'Days') + tile('slain', game.stats.won, 'Battles won') +
@@ -268,7 +276,7 @@ export function ending(won) {
       tile('killed', r.lost, 'Towns lost', r.lost ? 'bad' : '') + tile('crown', game.hero.gen, game.hero.gen === 1 ? 'Generation' : 'Generations', 'gold') + '</div>' +
     '<ul class="left">' + said + '</ul>' +
     '<button data-act="on" class="primary">' + (won ? 'Keep ruling' : 'Fight on after all') + '</button><button data-act="title" class="secondary">Title screen</button>', {
-    on: () => { hidePanel(); setScene(mapScene); },
+    on: () => setScene(mapScene),
     title: () => { save(); setScene(titleScene); }
   }, true);
 }

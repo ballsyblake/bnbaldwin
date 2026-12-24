@@ -4,12 +4,13 @@
 
 import { showPanel, hidePanel, panelOpen, onKeyPress, overlay, setScene, rand, randInt, pick, dist, esc, clamp } from './core.js';
 import { portrait } from './sprites.js';
+import { sfx, music, sound, setSound, ambience } from './audio.js';
 import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, ORC_CHIEFS, SKILLS, RACES, MODS, deviceMods, saveDeviceMods, RULES, MAP_K } from './data.js';
 import {
   game, save, newGame, hasSave, loadSave, slots, currentSlot, useSlot, deleteSlot, exportSlot, importSlot, note, site, troopCount, partyLimit, addTroops, removeTroops, strength,
   playerStrength, playerFit, guntherPower, wages, foodStock, foodPerDay, cargo, cargoLimit, hostile, changeRelation, relationWord,
   buyPrice, sellPrice, nudgePrice, dailyTick, lootFor, campGarrison, troopName, smithCost, craftNeeds,
-  skill, trainSkill, lord, lordState, remember, chronicle, prisonerCount, prisonerLimit,
+  hardness, skill, trainSkill, lord, lordState, remember, chronicle, prisonerCount, prisonerLimit,
   enemiesOf, alliesOf, anyWar, warsText, recruitType
 } from './state.js';
 import { outlawName, spawnOutlaws } from './world.js';
@@ -86,6 +87,7 @@ export function openTitle() {
     (saved ? '<button data-act="continue" class="primary">Continue <span class="hk">Day ' + game.day + '</span></button>' : '') +
     '<button data-act="new"' + (saved ? '' : ' class="primary"') + '>New campaign</button>' +
     '<button data-act="saves">Saves</button>' +
+    '<button data-act="settings">Settings</button>' +
     '<button data-act="help">How to play</button>' +
     '<button data-act="mods">Mods</button>' +
     '<div class="chips">' + (saved ? '<span>Last save: Day ' + game.day + ' &middot; near ' + esc(nearestPlace(game.player.x, game.player.y)) + '</span>' : '') + '<span>v0.6</span>' +
@@ -97,12 +99,42 @@ export function openTitle() {
       new: () => {
         const free = [currentSlot()].concat([0, 1, 2]).find(i => !slots()[i]);
         if (free === undefined) return openSaves('Every slot is in use. Delete one to start a new campaign, or export it first to keep it.');
-        useSlot(free); newGame(true); populate(); save(); setScene(mapScene); startOpening();
+        openNew(free);
       },
       saves: () => openSaves(),
+      settings: () => openSettings(openTitle),
       help: () => openHelp(openTitle),
       mods: () => openMods()
     }, 'title');
+}
+
+// How hard the new campaign is. It can be changed later in Settings.
+const HARD_NOTE = { easy: 'Less damage, lower wages', normal: 'As designed', hard: 'More damage, higher wages' };
+function openNew(slotFree) {
+  showPanel('<h2>New campaign</h2>' + Object.keys(RULES.difficulty).map(k => '<button data-act="go" data-arg="' + k + '"' + (k === 'normal' ? ' class="primary"' : '') + '>' + esc(RULES.difficulty[k].name) + '<span class="hk">' + (HARD_NOTE[k] || '') + '</span></button>').join('') +
+    '<button data-act="back" class="secondary">Back</button>', {
+    go: k => { useSlot(slotFree); newGame(true); game.difficulty = k; populate(); save(); setScene(mapScene); startOpening(); },
+    back: () => openTitle()
+  });
+}
+
+// Sound is remembered on this device; difficulty and death in battle belong to the campaign.
+function openSettings(back, inGame) {
+  const slider = (k, label) => '<label class="slide"><span>' + label + '</span><input type="range" min="0" max="100" step="5" data-vol="' + k + '" value="' + Math.round(sound[k] * 100) + '"><b>' + Math.round(sound[k] * 100) + '</b></label>';
+  const pills = (act, opts, cur) => '<div class="tabs">' + opts.map(([v, l]) => '<button data-act="' + act + '" data-arg="' + v + '" class="tab' + (v === cur ? ' on' : '') + '">' + l + '</button>').join('') + '</div>';
+  showPanel('<h2>Settings</h2>' + pills('mute', [['on', 'Sound on'], ['off', 'Sound off']], sound.on ? 'on' : 'off') + slider('fx', 'Effects') + slider('music', 'Music') +
+    (inGame ? '<h3>Difficulty</h3>' + pills('hard', Object.keys(RULES.difficulty).map(k => [k, esc(RULES.difficulty[k].name)]), game.difficulty) +
+      '<h3>Death in battle</h3>' + pills('mortal', [['on', 'On'], ['off', 'Off']], game.battleDeath ? 'on' : 'off') : '') +
+    '<button data-act="back" class="secondary">Back</button>', {
+    mute: v => { setSound({ on: v === 'on' }); sfx('click'); openSettings(back, inGame); },
+    hard: k => { game.difficulty = k; save(); openSettings(back, inGame); },
+    mortal: v => { game.battleDeath = v === 'on'; save(); openSettings(back, inGame); },
+    back
+  });
+  for (const el of overlay.querySelectorAll('[data-vol]')) {
+    el.addEventListener('input', () => { setSound({ [el.dataset.vol]: el.value / 100 }); el.nextElementSibling.textContent = el.value; });
+    el.addEventListener('change', () => { if (el.dataset.vol === 'fx') sfx('clang'); });
+  }
 }
 
 // Three campaigns side by side. Each can be saved to a file and loaded back, on this device or another.
@@ -180,7 +212,8 @@ function openHelp(back) {
     '<p><b>Fighting.</b> Q swaps between bow and sword. Bow: hold click to draw and release to shoot; a full draw hits hardest and flies straightest, but moving or holding too long makes it shaky. Sword: move the mouse left, right or up to pick the side you swing from (the gold marker), hold click to wind up and release to strike. Each enemy shows its guard as a grey bar; strike a side it is not guarding, or hit it while it is winding up. Right click cancels a swing, which lets you feint. Armour and shields matter: a shield stops most arrows that come at it from the front (shoot from the side or behind), and heavy armour makes arrows glance off, while a sword blow gets through most of it. Crossbow bolts pierce more armour than arrows. Red arrows show where a blow is coming from: hold right click with your marker on that side to block, and block just before it lands to parry and stun them. On a phone, tap left, right or above Gunther to swing and hold the Block button. Bladework improves as you fight.</p>' +
     '<p><b>Skills.</b> Gunther gets better at what he does: shooting raises Archery, winning raises Leadership and Tactics, trading raises Trade, and tending the wounded raises Medicine.</p>' +
     '<p><b>Towns and sieges.</b> Towns have walls and a garrison, and a town\'s villages belong to whoever holds the town. Lords at war march on enemy towns, camp outside for a few days and then storm them, so towns change hands. You can besiege any town you are not sworn to (that means war with its owner): build ladders for two days, then fight your way in through the breaches while their archers shoot from behind the wall. As a vassal your lord grants you the towns you take; as a mercenary you are paid a bounty; on your own you hold them yourself. Leave men in a town\'s garrison to keep it, and collect its rent.</p>' +
-    '<p><b>Family.</b> Years pass (one every 40 days) and everyone ages. Lords die of old age or in battle, and their son or daughter takes over, remembering half of what their parent felt about you. Marry into a lord\'s house through their kingdom\'s hall and you may have children. When your captain dies, of old age or struck down in battle, a grown child (or a cousin) takes over with the gear, some gold and renown, and a little of the skill. Death in battle can be turned off on the Party screen.</p>' +
+    '<p><b>Family.</b> Years pass (one every 40 days) and everyone ages. Lords die of old age or in battle, and their son or daughter takes over, remembering half of what their parent felt about you. Marry into a lord\'s house through their kingdom\'s hall and you may have children. When your captain dies, of old age or struck down in battle, a grown child (or a cousin) takes over with the gear, some gold and renown, and a little of the skill. Death in battle can be turned off in Settings.</p>' +
+    '<p><b>Settings.</b> Sound, music and difficulty are under Settings, on the title and Party screens. N turns all sound off and on.</p>' +
     '<p><b>Lords.</b> Each realm is led by lords with their own temper. They remember what you do: spare one and they may become a friend, rob or ransom them and they may hunt you. Sign on as a mercenary in a kingdom hall, and with enough renown you can swear fealty and hold a village.</p>' +
     '<p><b>Kit.</b> Any town smith makes plain kit (to level 3). Better bows are made by the elves of Elthir for their timber, and better armour by the dwarves of Dunmar for iron, if they think well of you. A better sword is taken from a lord you beat in the field, one from each lord.</p>' +
     '<p><b>Peoples.</b> Men hold the Vale and the March. The orc clans hold Skullrock and its camps in the north under Warlord Gorrak: tough, hard-hitting and quick to sell their axes. Elves of the Elthir Wood in the south west are fast and deadly with bows but lightly armoured. Dwarves of the Dunmar Holds in the north east are slow, tough and carry crossbows. Volunteers from each place are of its people. None of them use magic.</p>' +
@@ -269,7 +302,7 @@ function openMarket(s, msg) {
     (msg ? '<p class="msg">' + msg + '</p>' : '') +
     '<table><tr><th>Goods</th><th>Have</th><th></th><th></th><th></th></tr>' + rows + '</table>' +
     '<button data-act="back" class="secondary">Back</button>', {
-    buy: g => { const p = buyPrice(s.id, g); if (game.gold >= p && cargo() < cargoLimit()) { game.gold -= p; game.goods[g] = (game.goods[g] || 0) + 1; nudgePrice(s.id, g, 1); trainSkill('trade', p / 25); } openMarket(s); },
+    buy: g => { const p = buyPrice(s.id, g); if (game.gold >= p && cargo() < cargoLimit()) { sfx('coin'); game.gold -= p; game.goods[g] = (game.goods[g] || 0) + 1; nudgePrice(s.id, g, 1); trainSkill('trade', p / 25); } openMarket(s); },
     sell: g => sellGoods(s, g, 1),
     sellall: g => sellGoods(s, g, game.goods[g] || 0),
     back: () => openSettlement(s)
@@ -278,6 +311,7 @@ function openMarket(s, msg) {
 function sellGoods(s, g, n) {
   let earned = 0;
   for (let i = 0; i < n && game.goods[g]; i++) { earned += sellPrice(s.id, g); game.goods[g]--; nudgePrice(s.id, g, -1); }
+  sfx('coin');
   if (!game.goods[g]) delete game.goods[g];
   game.gold += earned;
   trainSkill('trade', earned / 15);
@@ -314,6 +348,7 @@ function hire(s, n) {
   const cost = recruitCost(s);
   n = Math.min(n, game.sites[s.id].recruits, partyLimit() - troopCount(), Math.floor(game.gold / cost));
   if (n <= 0) return openRecruit(s);
+  sfx('coin');
   game.gold -= n * cost; game.sites[s.id].recruits -= n; addTroops(recruitType(s), n);
   openRecruit(s, n + ' ' + troopName(recruitType(s), n).toLowerCase() + ' joined your warband.');
 }
@@ -465,6 +500,7 @@ function nearestLandSafe(x, y) {
 function completeQuest(q) {
   q.done = true;
   game.gold += q.reward;
+  sfx('coin');
   game.renown += 5;
   changeRelation(site(q.giver).faction, 8);
   note('Quest complete: ' + q.title + ' (+' + q.reward + ' gold)', '#ffe08a');
@@ -508,6 +544,7 @@ function openSmith(s, msg) {
   });
   function gain(kind) {
     game[kind + 'Level']++;
+    sfx('forge');
     if (kind === 'armour') { game.maxHealth += 25; game.health = game.maxHealth; }
     save();
     openSmith(s, { bow: 'A stronger bow.', sword: 'A better blade.', armour: 'New plates: +25 health.' }[kind]);
@@ -620,7 +657,7 @@ function startBattle(enemy, kind, onEnd) {
 function sendTroops(enemyTroops) {
   const mine = playerFit();
   // Gunther's Tactics skill makes his men fight smarter without him.
-  const res = autoResolve(mine, enemyTroops, 0, 1 + skill('tactics') * 0.06);
+  const res = autoResolve(mine, enemyTroops, 0, (1 + skill('tactics') * 0.06) * hardness().auto);
   const killed = {}, wounded = {};
   for (const t in mine) {
     const lost = mine[t] - (res.a[t] || 0);
@@ -980,7 +1017,8 @@ export function openParty(msg, tab) {
   const where = 'Near ' + nearestPlace(game.player.x, game.player.y);
   showPanel('<div class="xbar"><button data-act="close" class="x" title="Close (P)" aria-label="Close">X</button></div>' + head + '<div class="tabs">' + tabs + '</div>' + (msg ? '<p class="msg">' + msg + '</p>' : '') + body +
     '<div class="rfoot">' + where + '</div>' +
-    '<button data-act="title" class="secondary">Save and quit to title</button>', {
+    '<button data-act="settings" class="secondary">Settings</button><button data-act="title" class="secondary">Save and quit to title</button>', {
+    settings: () => openSettings(() => openParty(), true),
     tab: t => openParty('', t),
     pick: t => { rosterSel = t; openParty(); },
     dismiss: t => { if (game.troops[t] && game.troops[t].n > 0) { removeTroops(t, 1); save(); openParty('One ' + troopName(t, 1).toLowerCase() + ' was paid off and sent home.'); } },
@@ -997,7 +1035,6 @@ export function openParty(msg, tab) {
     },
     convert: t => { const m = convertPrisoner(t); save(); openParty(m); },
     story: () => openPrologue(() => openParty('', 'gunther')),
-    mortal: () => { game.battleDeath = !game.battleDeath; save(); openParty(game.battleDeath ? 'Captains can now die when struck down in battle.' : 'Captains struck down in battle will always recover. Old age still comes for everyone.'); },
     ending: () => ending(true),
     close: () => hidePanel(),
     title: () => { save(); setScene(titleScene); }
@@ -1013,19 +1050,22 @@ function familySection() {
     (ageOf(c.born) >= RACES.human.adult ? ' <span class="good">(of age)</span>' : '') + ' &middot; knack for ' + SKILLS[c.talent].name + '</li>').join('') + '</ul>';
   const heir = adultHeirs()[0];
   html += '<div class="rhead"><span class="chip">Heir<b>' + (heir ? esc(heir.first) : 'None') + '</b></span>' +
-    '<button class="mini secondary" data-act="mortal">Death in battle: ' + (game.battleDeath ? 'on <span class="num">' + Math.round(deathChance(true) * 100) + '%</span>' : 'off') + '</button></div>';
+    '<span class="chip">Death if beaten<b>' + (game.battleDeath ? Math.round(deathChance(true) * 100) + '%' : 'Off') + '</b></span></div>';
   if (game.dynasty.length) html += '<details><summary>Before you</summary><p class="small">' + game.dynasty.map(d => esc(d.name) + ' (' + d.cause.replace(/ near .*/, '') + ' at ' + d.age + ', day ' + d.to + ')').join('; ') + '.</p></details>';
   return html;
 }
 
 // The title screen is the map in the background with the title menu on top.
 export const titleScene = {
-  enter() { openTitle(); },
+  enter() { music('title'); ambience({}); openTitle(); },
   update(dt) { mapScene.time += dt; updateLife(dt, mapScene.camera(), mapScene.pos, false); },
   draw() { if (game.player) mapScene.draw(); }
 };
 
 export { guntherPower, partyById };
+
+// N turns all sound off and on, anywhere.
+onKeyPress(k => { if (k === 'n' && document.activeElement?.tagName !== 'INPUT') { setSound({ on: !sound.on }); note(sound.on ? 'Sound on' : 'Sound off', '#d8dce6'); } });
 
 // P closes the party screen again.
 let partyShownAt = 0;
