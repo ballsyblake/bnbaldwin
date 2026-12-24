@@ -3,6 +3,7 @@
 // party size, food, wages, prices, relations between realms and the daily tick.
 
 import { clamp, randInt, rand, pick } from './core.js';
+import { sfx } from './audio.js';
 import { TROOPS, GOODS, SETTLEMENTS, FACTIONS, KINGDOMS, LORDS, SKILLS, RACES, YEAR_DAYS, RULES, WORLD_SCALE, MAP_K } from './data.js';
 import { applyLords, newLordState, newHero, dynastyTick } from './dynasty.js';
 import { newStory } from './story.js';
@@ -155,6 +156,7 @@ function ensureFields() {
   if (!game.children) game.children = [];
   if (!game.dynasty) game.dynasty = [];
   if (game.battleDeath === undefined) game.battleDeath = true;
+  if (!RULES.difficulty[game.difficulty]) game.difficulty = 'normal';
   // The story. A save that is already well under way is offered it straight away.
   if (!game.story) game.story = newStory();
   applyLords();
@@ -220,6 +222,8 @@ export const log = [];
 export function note(msg, colour) {
   log.push({ msg, colour: colour || '#fff', age: 0 });
   if (log.length > 5) log.shift();
+  // Bad news rings a bell, good news a chime.
+  if (colour === '#ff6a5a') sfx('alarm'); else if (colour === '#ffe08a') sfx('good');
 }
 
 // ---------------------------------------------------------------- the party
@@ -257,8 +261,10 @@ export function playerStrength() { return strength(playerFit()) + (game.health >
 export function wages() {
   let w = 0;
   for (const t in game.troops) w += (TROOPS[t].wage || 0) * game.troops[t].n;
-  return Math.round((w + garrisonWages()) * RULES.wageScale);
+  return Math.round((w + garrisonWages()) * RULES.wageScale * hardness().wage);
 }
+// How hard this campaign is: numbers that scale what hurts (rules.json, difficulty).
+export function hardness() { return RULES.difficulty[game.difficulty] || RULES.difficulty.normal; }
 export function foodStock() { let n = 0; for (const g in game.goods) if (GOODS[g].food) n += game.goods[g]; return n; }
 export function foodPerDay() { return Math.ceil((troopCount() + 1 + prisonerCount()) / 6); }
 export function cargo() { let n = 0; for (const g in game.goods) n += game.goods[g]; return n; }
@@ -379,7 +385,7 @@ export function dailyTick() {
   // Wages, once a week.
   if (game.day % 7 === 0) {
     const w = wages();
-    if (game.gold >= w) { game.gold -= w; if (w) msgs.push(['You paid your men ' + w + ' gold in wages.', '#ffe08a']); }
+    if (game.gold >= w) { game.gold -= w; if (w) msgs.push(['You paid your men ' + w + ' gold in wages.', '#ffd27a']); }
     else { game.gold = 0; game.morale = clamp(game.morale - 25, 0, 100); msgs.push(['You could not pay full wages. The men grumble.', '#ff9a8a']); }
   }
   // Low morale: deserters slip away in the night.

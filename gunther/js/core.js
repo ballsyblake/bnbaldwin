@@ -5,6 +5,8 @@
 // files pull those pieces in with `import`. The browser loads them directly, so there is still
 // no build step.
 
+import { sfx } from './audio.js';
+
 export const canvas = document.getElementById('game');
 export const ctx = canvas.getContext('2d');
 export const overlay = document.getElementById('overlay');
@@ -182,6 +184,7 @@ export function showPanel(html, handlers, kind) {
   overlay.querySelectorAll('[data-act]').forEach(b => {
     b.addEventListener('click', () => {
       const fn = handlers[b.dataset.act];
+      sfx(kind === 'dlg' ? 'page' : 'click');
       if (fn) fn(b.dataset.arg);
     });
   });
@@ -199,7 +202,7 @@ export function setHud(html, handlers) {
   for (const k in uiCache) delete uiCache[k];
   ui.querySelectorAll('[data-act]').forEach(b => {
     b.addEventListener('pointerdown', e => e.stopPropagation());
-    b.addEventListener('click', e => { e.stopPropagation(); handlers[b.dataset.act](b.dataset.arg); });
+    b.addEventListener('click', e => { e.stopPropagation(); if (b.dataset.act !== 'order') sfx('click'); handlers[b.dataset.act](b.dataset.arg); });
   });
   // Panels marked data-min="key" get a small button that shrinks them to a compact form.
   // Which panels are shrunk is remembered in this browser.

@@ -4,7 +4,7 @@
 
 import { uiMin, canvas, ctx, view, pointer, ZOOM, worldView, screenView, clamp, dist, rand, randInt, pick, text, shadow, setHud, uiSet, uiBar, uiShow, setScene, panelOpen, onKeyPress, getScene, seeded, esc, FONT } from './core.js';
 import { drawUnit, drawWagon, drawBanner } from './sprites.js';
-import { drawTree, drawBush, drawRock, drawHouse, drawKeep, drawTent, drawProp, drawSmoke, drawCampfire, season, seasonBlend, weatherName, SEASONS } from './scenery.js';
+import { drawTree, drawBush, drawRock, drawHouse, drawKeep, drawTent, drawProp, drawSmoke, drawCampfire, season, seasonBlend, weather, weatherName, SEASONS } from './scenery.js';
 import { updateLife, drawGroundLife, lifeThings, siteSmoke, drawSky, nightAmount } from './ambient.js';
 import { year, lordDies } from './dynasty.js';
 import { siegeTarget, isHeld, besiegers, peopleOf } from './sieges.js';
@@ -13,6 +13,7 @@ import { WORLD_W, WORLD_H, MAP_K, DAY_SECONDS, YEAR_DAYS, RULES, SETTLEMENTS, FA
 import { terrainLook, decor, waves, isLand, speedAt, nearestLand, terrainAt, T } from './terrain.js';
 import { relationWord, campGarrison, game, log, note, hostile, strength, playerStrength, troopCount, partyLimit, partySpeed, foodStock, foodPerDay, dailyTick, site, save, lord, lordState, hasTrait, chronicle, prisonerCount } from './state.js';
 import { reignTick } from './reign.js';
+import { sfx, music, ambience } from './audio.js';
 import { openSettlement, openEncounter, openParty, autoResolve, openSuccession } from './menus.js';
 
 const SIGHT = 360 * MAP_K;      // how far parties see, in world pixels
@@ -358,6 +359,7 @@ export const mapScene = {
     this.camping = false;
     this.bigMap = false;
     if (!this.speed) this.speed = 1;
+    mapMusic();
     this.grace = 0.6;     // a moment after leaving a town or battle before anyone can catch you
     this.hud();
     save();
@@ -400,7 +402,7 @@ export const mapScene = {
     this.hudTimer = 0;
     this.refreshHud();
   },
-  toggleCamp() { this.camping = !this.camping; this.target = null; this.hud(); },
+  toggleCamp() { this.camping = !this.camping; if (this.camping) sfx('camp'); this.target = null; this.hud(); },
   // The settlement Gunther is standing beside, if any.
   nearSite() {
     if (this.target || this.moving) return null;
@@ -474,6 +476,7 @@ export const mapScene = {
   update(dt) {
     this.time += dt;
     updateLife(dt, this.camera(), this.pos, this.camping);
+    surroundings(dt, this.pos, this.camping);
     for (const m of log) m.age += dt;
     if (panelOpen()) return;
     // Gunther died (of old age, in the night): the heir takes over before anything else.
@@ -879,9 +882,26 @@ function placeCard(s) {
     '<button class="primary">' + verb + ' <small>(E)</small></button>';
 }
 
+// The tune for the open road: darker once the Dominion's fleet has landed.
+export function mapMusic() { music(game.reign && game.reign.phase === 'war' ? 'dread' : 'map'); }
+// What Gunther can hear around him: the sea if he is near it, the weather, birds by day, and
+// crickets and the fire in camp.
+let hearT = 0;
+export function surroundings(dt, P, camping) {
+  hearT -= dt;
+  if (hearT > 0) return;
+  hearT = 0.5;
+  let wet = 0;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r = i % 2 ? 260 : 520, t = terrainAt(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r); if (t === T.SEA || t === T.SHALLOW) wet++; }
+  const w = weather();
+  ambience({ sea: Math.min(1, wet / 6), wind: w === 'wind' ? 1 : w === 'snow' ? 0.7 : 0.25, rain: w === 'rain' ? 1 : 0 });
+  if (camping) { sfx('crackle'); if (Math.random() < 0.35) sfx('cricket'); }
+  else if (w !== 'rain' && season() !== 3 && Math.random() < 0.09) sfx('bird');
+}
+
 // Standing in a settlement: the map stays drawn behind the menu.
 export const siteScene = {
-  enter(s) { this.site = s; setHud(''); openSettlement(s); },
+  enter(s) { this.site = s; setHud(''); sfx('gate'); music(s.kind === 'town' && !hostile(s.faction, 'player') ? 'town' : 'map'); ambience({}); openSettlement(s); },
   update(dt) { mapScene.time += dt; },
   draw() { mapScene.draw(); }
 };
