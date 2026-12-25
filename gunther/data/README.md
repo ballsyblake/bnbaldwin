@@ -77,4 +77,4 @@ What happens once Gunther holds every town, or his ruler does and he is a sworn 
 
 A mod changes it with `"reign": {"councils": [...]}`; councils merge by `id`.
 
-`rules.json` also has `lordGrowthDays`: the day after which lords' armies stop growing.
+`rules.json` also has `difficulty` (for `easy`, `normal` and `hard`: `hurt` scales damage to Gunther, `foe` damage to his men, `wage` wages, `auto` his strength in auto-resolved battles, `host` the invasion's size; `normal` must stay) and `lordGrowthDays`: the day after which lords' armies stop growing.
